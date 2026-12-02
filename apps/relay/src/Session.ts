@@ -1,6 +1,13 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ComputerId } from "@cc-effect/protocol";
-import { agentJoined, agentLeft, routeFromAgent, routeFromDev, secretsEqual } from "@cc-effect/relay-core";
+import {
+  agentJoined,
+  agentLeft,
+  rejected,
+  routeFromAgent,
+  routeFromDev,
+  secretsEqual,
+} from "@cc-effect/relay-core";
 import type { Outbound } from "@cc-effect/relay-core";
 import * as Effect from "effect/Effect";
 import { HttpServerRequest } from "effect/http/HttpServerRequest";
@@ -64,6 +71,9 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
       verifyAgentSecret: (secret: string) =>
         credentials().pipe(Effect.map((c) => c !== undefined && secretsEqual(c.agentSecret, secret))),
 
+      verifyDevToken: (token: string) =>
+        credentials().pipe(Effect.map((c) => c !== undefined && secretsEqual(c.devToken, token))),
+
       fetch: Effect.gen(function* () {
         const request = yield* HttpServerRequest;
         const creds = yield* credentials();
@@ -119,7 +129,12 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
 
           yield* Effect.forEach(outbound, deliver, { discard: true });
         },
-        Effect.catchTag("MalformedFrame", (error) => Effect.logWarning("dropped malformed frame", error)),
+        Effect.catchTag("MalformedFrame", (error) =>
+          Effect.logWarning("dropped malformed frame", error).pipe(
+            Effect.andThen(rejected(error)),
+            Effect.flatMap(deliver),
+          ),
+        ),
       ),
 
       webSocketClose: Effect.fn(function* (socket: Cloudflare.WebSocket, code: number, reason: string) {

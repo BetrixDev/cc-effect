@@ -57,3 +57,14 @@ export const agentJoined = (id: ComputerId) =>
 
 export const agentLeft = (id: ComputerId) =>
   toDev({ from: null, message: { _tag: "AgentLeft", id } }).pipe(Effect.orDie);
+
+/** Tells the dev side that a frame was dropped, so a broken agent or CLI is not silently ignored. */
+export const rejected = (error: MalformedFrame) =>
+  toDev({
+    from: null,
+    message: {
+      _tag: "Rejected",
+      id: error.from.role === "agent" ? error.from.id : null,
+      reason: (error.cause instanceof Error ? error.cause.message : String(error.cause)).slice(0, 500),
+    },
+  }).pipe(Effect.orDie);

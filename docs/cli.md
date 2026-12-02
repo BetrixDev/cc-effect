@@ -36,3 +36,17 @@ The program lives at `/app/<entry>` on the computer (`--entry`, default `main.lu
 Frames to agents are pure ASCII: the relay escapes non-ASCII as `\uXXXX` (`asciiJson` in the protocol
 package) because CC strings are bytes, and CC's JSON decoder rebuilds UTF-8 from the escapes. Chunks are a
 quarter of `MAX_FRAME_BYTES` so even a fully escaped chunk stays under CC's 128 KiB message limit.
+
+## Sessions are reused
+
+`dev` saves its session to `<project>/.cc-effect/session.json` (gitignored: it holds the dev token). On
+the next run it checks the session with `GET /sessions/:id` and reuses it, so computers that ran the
+`wget` command once reconnect by themselves. `--new-session` starts over; computers then need the new
+`wget` command. A different `--relay` also starts a new session.
+
+## Seeing failures
+
+- On the computer, the agent prints `[cc-effect] ...` status lines while no program is running:
+  connecting, connected, connection failures with CC's error message, received files, crashes and exits.
+- In the CLI, `relay rejected a frame from ...` means the relay dropped a message that did not match the
+  protocol, with the schema error as the reason.

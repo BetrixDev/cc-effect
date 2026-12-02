@@ -90,6 +90,15 @@ end
 -- user program
 -- ---------------------------------------------------------------------------
 
+-- Status lines are shown only while no program owns the terminal.
+local function status(text)
+  if program then return end
+  local old = term.getTextColour()
+  if term.isColour() then term.setTextColour(colours.lightBlue) end
+  print("[cc-effect] " .. text)
+  term.setTextColour(old)
+end
+
 local function stopProgram()
   program, programFilter = nil, nil
 end
@@ -118,6 +127,7 @@ local function startProgram(entry, args)
   local fn, loadErr = loadfile(path, "t", makeEnv())
   if not fn then
     send({ _tag = "ProgramError", text = tostring(loadErr), traceback = textutils.json_null })
+    status("could not load " .. entry .. ": " .. tostring(loadErr))
     return
   end
   program = coroutine.create(function()
@@ -138,9 +148,11 @@ local function resumeProgram(event)
     printError(result)
     send({ _tag = "ProgramError", text = tostring(result), traceback = tostring(result) })
     stopProgram()
+    status("program crashed; waiting for changes")
   elseif coroutine.status(program) == "dead" then
     send({ _tag = "ProgramExited", ok = true })
     stopProgram()
+    status("program finished; waiting for changes")
   else
     programFilter = result
   end
@@ -174,6 +186,7 @@ function handlers.PutFile(msg)
   local manifest = readManifest()
   manifest[msg.path] = msg.hash
   writeManifest(manifest)
+  status("received " .. msg.path)
 end
 
 function handlers.DeleteFile(msg)
@@ -191,6 +204,7 @@ end
 
 function handlers.Stop()
   stopProgram()
+  status("program stopped")
   send({ _tag = "ProgramExited", ok = false })
 end
 
@@ -224,14 +238,16 @@ local function connect()
   http.websocketAsync(WS_URL, { Authorization = "Bearer " .. AGENT_SECRET })
 end
 
-local function scheduleReconnect()
+local function scheduleReconnect(reason)
   ws, connecting = nil, false
+  status(reason .. "; retrying in " .. backoff .. "s")
   reconnectTimer = os.startTimer(backoff)
   backoff = math.min(backoff * 2, 30)
 end
 
 local function onConnected(handle)
   ws, connecting, backoff = handle, false, 1
+  status("connected; waiting for code from the dev CLI")
   local kind = turtle and "turtle" or pocket and "pocket" or commands and "command" or "computer"
   send({
     _tag = "Hello",
@@ -250,6 +266,7 @@ end
 
 local function main()
   install()
+  status("connecting to relay (computer #" .. os.getComputerID() .. ")")
   connect()
 
   while true do
@@ -259,9 +276,9 @@ local function main()
     if name == "websocket_success" and event[2] == WS_URL then
       onConnected(event[3])
     elseif name == "websocket_failure" and event[2] == WS_URL then
-      scheduleReconnect()
+      scheduleReconnect("connection failed: " .. tostring(event[3]))
     elseif name == "websocket_closed" and event[2] == WS_URL then
-      scheduleReconnect()
+      scheduleReconnect("disconnected")
     elseif name == "websocket_message" and event[2] == WS_URL then
       onMessage(event[3])
     elseif name == "timer" and event[2] == reconnectTimer then
@@ -269,6 +286,7 @@ local function main()
       connect()
     elseif name == "terminate" and not program then
       if ws then ws.close() end
+      status("agent stopped; reboot or run startup to reconnect")
       return
     else
       resumeProgram(event)

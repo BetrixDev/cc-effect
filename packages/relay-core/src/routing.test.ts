@@ -2,7 +2,7 @@ import { ComputerId } from "@cc-effect/protocol";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { routeFromAgent, routeFromDev } from "./routing.ts";
+import { rejected, routeFromAgent, routeFromDev } from "./routing.ts";
 
 const a = ComputerId.make(1);
 const b = ComputerId.make(2);
@@ -45,6 +45,19 @@ describe("routeFromDev", () => {
       const error = yield* Effect.flip(routeFromDev("nope", [a]));
 
       expect(error._tag).toBe("MalformedFrame");
+    }),
+  );
+});
+
+describe("rejected", () => {
+  it.effect("tells the dev side which agent sent a bad frame", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(routeFromAgent(a, `{"_tag":"Hello"}`));
+      const out = yield* rejected(error);
+      const inbound: unknown = JSON.parse(out.frame);
+
+      expect(out.to).toEqual({ role: "dev" });
+      expect(inbound).toMatchObject({ from: null, message: { _tag: "Rejected", id: 1 } });
     }),
   );
 });

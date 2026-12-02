@@ -32,7 +32,20 @@ export class RelayClient extends Context.Service<RelayClient>()("cc-effect/Relay
       );
     });
 
-    return { createSession } as const;
+    const checkSession = Effect.fn("RelayClient.checkSession")(function* (
+      relay: string,
+      session: CreateSessionResponse,
+    ) {
+      const response = yield* http
+        .get(new URL(`/sessions/${session.sessionId}`, relay), {
+          headers: { authorization: `Bearer ${session.devToken}` },
+        })
+        .pipe(Effect.mapError((cause) => new RelayUnavailable({ relay, cause })));
+
+      return response.status === 204;
+    });
+
+    return { createSession, checkSession } as const;
   }),
 }) {
   static readonly layer = Layer.effect(this, this.make);

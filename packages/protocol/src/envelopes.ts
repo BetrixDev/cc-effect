@@ -8,7 +8,12 @@ const AgentJoined = Schema.TaggedStruct("AgentJoined", { id: ComputerId });
 
 const AgentLeft = Schema.TaggedStruct("AgentLeft", { id: ComputerId });
 
-const RelayMessage = Schema.Union([AgentJoined, AgentLeft]);
+const Rejected = Schema.TaggedStruct("Rejected", {
+  id: Schema.NullOr(ComputerId),
+  reason: Schema.String,
+});
+
+const RelayMessage = Schema.Union([AgentJoined, AgentLeft, Rejected]);
 
 /** Frame sent by the dev CLI; omitting `to` broadcasts to every agent in the session. */
 export const DevEnvelope = Schema.Struct({

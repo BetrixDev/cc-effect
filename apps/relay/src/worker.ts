@@ -11,7 +11,7 @@ import Session from "./Session.ts";
 
 /**
  * Relay Worker: HTTP routing in front of the Session Durable Objects.
- * `POST /sessions`, `GET /s/:session/:agentSecret` (agent.lua), `GET /ws/dev/:session`, `GET /ws/agent/:session?id=N`.
+ * `POST /sessions`, `GET /sessions/:session` (dev token check), `GET /s/:session/:agentSecret` (agent.lua), `GET /ws/dev/:session`, `GET /ws/agent/:session?id=N`.
  */
 export default class Relay extends Cloudflare.Worker<Relay>()(
   "Relay",
@@ -43,6 +43,13 @@ export default class Relay extends Cloudflare.Worker<Relay>()(
           };
 
           return yield* HttpServerResponse.json(body);
+        }
+
+        if (request.method === "GET" && first === "sessions" && second !== "") {
+          const token = request.headers["authorization"]?.replace(/^Bearer /u, "") ?? "";
+          const ok = yield* sessions.getByName(second).verifyDevToken(token);
+
+          return HttpServerResponse.empty({ status: ok ? 204 : 404 });
         }
 
         if (request.method === "GET" && first === "s" && second !== "" && third !== "") {

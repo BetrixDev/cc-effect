@@ -15,6 +15,7 @@ import { Bundler } from "../services/Bundler.ts";
 import type { Bundle } from "../services/Bundler.ts";
 import { makeDevChannel } from "../services/DevChannel.ts";
 import { RelayClient } from "../services/RelayClient.ts";
+import { openSession } from "../services/SessionStore.ts";
 
 const CHUNK_CHARS = MAX_FRAME_BYTES / 4;
 
@@ -106,6 +107,12 @@ const runSession = Effect.fn("runSession")(function* (
         return yield* Console.log(`[${name}] program ${message.ok ? "finished" : "stopped"}`);
       }
 
+      case "Rejected": {
+        const who = message.id === null ? "this CLI" : yield* nameOf(message.id);
+
+        return yield* Console.error(`relay rejected a frame from ${who}: ${message.reason}`);
+      }
+
       case "EvalResult": {
         return yield* Console.log(`[${name}] ${message.ok ? "=" : "!"} ${message.value}`);
       }
@@ -145,21 +152,29 @@ export const dev = Command.make(
       Flag.withDescription("Project to build (its tsconfig.json bundles to dist/main.lua)."),
       Flag.withDefault("."),
     ),
+    newSession: Flag.Boolean("new-session").pipe(
+      Flag.withDescription("Ignore the saved session; computers must run the new wget command."),
+    ),
     entry: Flag.String("entry").pipe(
       Flag.withDescription("File name of the program on the computer, under /app."),
       Flag.withDefault("main.lua"),
     ),
   },
   Effect.fn(
-    function* ({ relay, project, entry }) {
+    function* ({ relay, project, newSession, entry }) {
       const path = yield* Path.Path;
-      const session = yield* RelayClient.use((client) => client.createSession(relay));
+      const root = path.resolve(project);
+      const { session, resumed } = yield* openSession(relay, root, newSession);
 
       yield* Console.log(
-        `session ${session.sessionId}\n\nOn each computer, run:\n\n  wget run ${session.installUrl}\n`,
+        resumed
+          ? `Resumed session ${session.sessionId}: computers set up earlier reconnect on their own.`
+          : `New session ${session.sessionId}.`,
       );
 
-      return yield* runSession(session, path.resolve(project), entry);
+      yield* Console.log(`To add a computer, run on it:\n\n  wget run ${session.installUrl}\n`);
+
+      return yield* runSession(session, root, entry);
     },
     Effect.provide(Layer.mergeAll(RelayClient.layer, Bundler.layer)),
   ),
