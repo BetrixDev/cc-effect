@@ -11,7 +11,7 @@ const landmines = {
 export default defineConfig({
   extends: [cloudflare, effectStrict, landmines],
   env: cloudflare.env,
-  ignorePatterns: [...cloudflare.ignorePatterns, "**/dist/**", "**/.alchemy/**", "**/.turbo/**"],
+  ignorePatterns: [...cloudflare.ignorePatterns, "**/dist/**", "**/.alchemy/**", "**/.turbo/**", "spikes/**"],
   options: {
     typeAware: true,
     typeCheck: true,

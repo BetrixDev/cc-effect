@@ -1,14 +1,4 @@
 {
-  "extends": "@cc-effect/tsconfig/base.json",
-  "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "noEmit": false,
-    "allowImportingTsExtensions": false,
-    "declaration": true,
-    "outDir": "dist",
-    "rootDir": "src",
-    "types": []
-  },
+  "extends": "@cc-effect/tsconfig/node.json",
   "include": ["src"]
 }

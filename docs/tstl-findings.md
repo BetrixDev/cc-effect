@@ -11,6 +11,10 @@ TSTL generator (our Effect objects only implement `[Symbol.iterator]`), the help
 
 `packages/tstl-plugin` patches the helper in `beforeEmit` so it forwards the value, as JS does.
 The plugin throws if TSTL ever changes the helper's shape, so we notice on upgrade.
+
+The patch only looks inside the helper's own body. Other lualib helpers (WeakMap, Map, Set,
+Promise.all) contain the same iterator loop, and `require-minimal` may emit them first. An earlier
+version patched whichever loop came first, which left `yield*` broken.
 Every Lua-target package must list `@cc-effect/tstl-plugin` (`lua.json` loads it).
 
 ## 2. Function-typed properties are called as methods (`obj:f(x)`)
@@ -52,6 +56,6 @@ TSTL 1.37 pins `typescript@6.0.2` as a peer dependency, while `@effect/tsgo` nee
   the isolated linker gives each package its own path. That costs about 5 KB now and will grow.
   Fix by pointing `luaBundle` resolution at a single copy, or by making `cc` declare `runtime` as
   a peer dependency.
-- **Real `effect` on TSTL** has not been attempted. Expected blockers are BigInt (Duration),
-  RegExp, WeakRef/FinalizationRegistry and bundle size. `@cc-effect/runtime` is the fallback
-  and keeps the same API shape.
+- **Real `effect` on TSTL** works in a spike, with a source transformer and Lua shims. See
+  `spikes/effect-on-cobalt/README.md`, which also lists the silent miscompiles TSTL makes on
+  Effect's code.

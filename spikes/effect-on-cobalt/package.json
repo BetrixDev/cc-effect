@@ -1,0 +1,19 @@
+{
+  "name": "@cc-effect/spike-effect-on-cobalt",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike: compile the real `effect` package from source to Lua with TSTL and run it on Cobalt (CC: Tweaked's VM).",
+  "type": "module",
+  "scripts": {
+    "spike:build": "node scripts/build.mjs",
+    "spike:wasmoon": "node scripts/run-wasmoon.mjs .work/bundle.lua",
+    "spike:cobalt": "node scripts/run-cobalt.mjs"
+  },
+  "dependencies": {
+    "@cc-effect/tstl-plugin": "workspace:*",
+    "effect": "catalog:",
+    "typescript": "6.0.2",
+    "typescript-to-lua": "catalog:",
+    "wasmoon": "1.16.0"
+  }
+}

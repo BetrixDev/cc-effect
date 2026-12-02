@@ -16,18 +16,19 @@ restarts the program, and logs and errors stream back to your terminal.
 
 ## Layout
 
-| Package                | Target | What                                                                            |
-| ---------------------- | ------ | ------------------------------------------------------------------------------- |
-| `apps/cli`             | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                       |
-| `apps/relay`           | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy           |
-| `packages/protocol`    | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                  |
-| `packages/relay-core`  | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
-| `packages/agent`       | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
-| `packages/runtime`     | Lua    | Effect-shaped runtime; fibers are coroutines driven by `os.pullEvent`           |
-| `packages/cc`          | Lua    | CC APIs as Effects (`Term`, `Peripheral`, ...)                                  |
-| `packages/tstl-plugin` | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
-| `packages/tsconfig`    | config | `base` (max strict), `node`, `worker`, `lua`                                    |
-| `examples/hello`       | Lua    | Smallest program                                                                |
+| Package                   | Target | What                                                                            |
+| ------------------------- | ------ | ------------------------------------------------------------------------------- |
+| `apps/cli`                | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                       |
+| `apps/relay`              | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy           |
+| `packages/protocol`       | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                  |
+| `packages/relay-core`     | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
+| `packages/agent`          | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
+| `packages/runtime`        | Lua    | Effect-shaped runtime; fibers are coroutines driven by `os.pullEvent`           |
+| `packages/cc`             | Lua    | CC APIs as Effects (`Term`, `Peripheral`, ...)                                  |
+| `packages/tstl-plugin`    | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
+| `packages/tsconfig`       | config | `base` (max strict), `node`, `worker`, `lua`                                    |
+| `examples/hello`          | Lua    | Smallest program                                                                |
+| `spikes/effect-on-cobalt` | Lua    | Spike: the real `effect` compiled to Lua, running on Cobalt (see its README)    |
 
 ## Commands
 
@@ -61,3 +62,4 @@ bun run deploy         # relay via Alchemy (first: bun run --cwd apps/relay alch
 | `cc-effect dev`                           | Creates a session and prints the install command; watch/push/restart is TODO |
 | Local (in-process) relay for LAN          | TODO                                                                         |
 | Source-mapped tracebacks                  | TODO (TSTL already emits `.lua.map`)                                         |
+| Real `effect` on CC                       | Spike passes on Cobalt; plan in `docs/runtime.md`                            |

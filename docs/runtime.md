@@ -2,12 +2,34 @@
 
 An Effect-shaped core that compiles to Lua with TypeScriptToLua.
 
-## Why not `effect` itself
+## Real `effect` on CC
 
-The real `effect` package relies on BigInt (Duration), RegExp, WeakRef/FinalizationRegistry and a JS
-microtask scheduler. TypeScriptToLua can't lower any of these, and the package's size would use up a
-large share of a computer's 1 MB disk. Spike it before deciding to drop this package (see
-[tstl-findings.md](./tstl-findings.md), "Open issues").
+This package was built on the assumption that the real `effect` can't run under TSTL. The spike in
+[`spikes/effect-on-cobalt`](../spikes/effect-on-cobalt/README.md) shows that it can. Effect v4,
+compiled from its own source, passes a 15-check scorecard on Cobalt, CC: Tweaked's VM. The checks
+cover layers, fibers, interruption, Stream, Schema and Schedule. Warm, it runs about 170k effect
+ops/s. The real blockers were silent TSTL miscompiles, not BigInt or WeakRef, and the spike works
+around all of them.
+
+The plan is to replace this package with the real `effect`. Until then it stays as the working
+fallback.
+
+1. **Toolchain package.** Turn the spike's prepass, transformer, bundler and Lua shims into a tested
+   package. Compile `effect` once into a cached Lua library that programs link against. Run a subset
+   of Effect's own tests through it, on wasmoon in vitest and on Cobalt where a JDK is available.
+2. **CC platform layer.** Build the `Scheduler` and `Clock` on `os.startTimer`, `os.queueEvent` and
+   `os.pullEvent`, plus `runMain`, a terminal logger and CC events as a `Stream`. Rebuild
+   `@cc-effect/cc` as Effect services on top.
+3. **Size.** Remove unused top-level declarations at the TS level, then minify the Lua. Load programs
+   from memory through `agent.lua` instead of writing them to the 1 MB disk.
+4. **Fidelity.**
+   - Choose a string model: bytes or UTF-16.
+   - Implement real typed-array views.
+   - Harden the regex engine.
+   - Report TSTL bugs upstream (`arguments`, anonymous class crash, local limit) and the Cobalt
+     local-limit difference.
+5. **Retire this package** once programs, the examples and the agent run on real `effect`.
+6. **Effect UI on monitors** on top of that.
 
 ## Model
 
