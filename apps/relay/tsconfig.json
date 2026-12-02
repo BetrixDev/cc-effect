@@ -1,0 +1,8 @@
+{
+  "extends": "@cc-effect/tsconfig/worker.json",
+  "compilerOptions": {
+    // alchemy.run.ts runs under Bun; the worker code runs on workerd.
+    "types": ["bun"]
+  },
+  "include": ["src", "alchemy.run.ts"]
+}

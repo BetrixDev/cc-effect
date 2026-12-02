@@ -1,0 +1,14 @@
+{
+  "name": "@cc-effect/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "*.json"
+  ],
+  "exports": {
+    "./base.json": "./base.json",
+    "./node.json": "./node.json",
+    "./worker.json": "./worker.json",
+    "./lua.json": "./lua.json"
+  }
+}

@@ -1,0 +1,4 @@
+[install]
+# pnpm-style isolated node_modules: each package resolves its own peers.
+# Needed so typescript-to-lua sees TypeScript 6 while the rest of the repo uses TS 7.
+linker = "isolated"

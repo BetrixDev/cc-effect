@@ -1,0 +1,15 @@
+{
+  "extends": "@cc-effect/tsconfig/lua.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src"],
+  "tstl": {
+    // One file to ship to the computer. Dependencies' Lua is inlined.
+    "luaBundle": "main.lua",
+    "luaBundleEntry": "src/main.ts"
+  }
+}

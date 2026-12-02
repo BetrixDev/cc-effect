@@ -1,0 +1,23 @@
+{
+  "name": "@cc-effect/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Lua agent that runs on CC computers, plus a helper that renders it with session credentials.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/bun": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  // Effect language service ships inside the patched workspace TypeScript (@effect/tsgo).
+  // If VS Code doesn't pick it up: click the TS version in the status bar -> "Use Workspace Version".
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit"
+  },
+
+  "files.associations": {
+    ".oxfmtrc.json": "jsonc"
+  }
+}

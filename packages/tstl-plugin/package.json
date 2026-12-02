@@ -1,0 +1,29 @@
+{
+  "name": "@cc-effect/tstl-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScriptToLua plugin required by @cc-effect/runtime (makes `yield*` forward values, which Effect.gen depends on).",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cc-effect/tsconfig": "workspace:*",
+    "typescript-to-lua": "catalog:"
+  },
+  "peerDependencies": {
+    "typescript-to-lua": "^1.37.0"
+  }
+}

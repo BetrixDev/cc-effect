@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/TypeScriptToLua/TypeScriptToLua/master/tsconfig-schema.json",
+  "display": "cc-effect Lua (CC: Tweaked via TypeScriptToLua)",
+  "extends": "./base.json",
+  "compilerOptions": {
+    // No DOM, no Node: only what TSTL can lower to Lua.
+    "lib": ["ESNext"],
+    "types": [
+      "lua-types/5.2",
+      "@typescript-to-lua/language-extensions",
+      "@jackmacwindows/craftos-types",
+      "@jackmacwindows/cc-types"
+    ],
+    // TSTL emits .lua; tsc is only used for type-checking.
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    // Source maps let the dev CLI map Lua tracebacks back to .ts lines.
+    "sourceMap": true,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": false,
+    "module": "ESNext",
+    "plugins": []
+  },
+  "tstl": {
+    // CC: Tweaked runs Cobalt, a Lua 5.2 VM (with a few 5.3 additions).
+    "luaTarget": "5.2",
+    "noImplicitSelf": true,
+    // Required: makes `yield*` forward values so Effect.gen works (see packages/tstl-plugin).
+    "luaPlugins": [{ "name": "@cc-effect/tstl-plugin" }],
+    "noImplicitGlobalVariables": true,
+    "noHeader": true,
+    // Only bundle the lualib helpers actually used (full lualib is ~100 KB; CC disks default to 1 MB).
+    "luaLibImport": "require-minimal",
+    "sourceMapTraceback": false
+  }
+}
