@@ -27,7 +27,13 @@ const { output } = await emulate(code, { events: [{ at: 1000, event: ["char", "a
 4. **Runtime.** The output starts with `lua/prelude.lua` (shims and the event loop), then the
    modules, `lua/postlualib.lua` (JS built-ins) and `lua/regex.lua` (a JS RegExp engine), and ends
    by running the entry and the event loop.
-5. **Minify.** Locals are renamed to the shortest names free in their scope (`src/rename.ts`, on
+5. **Shake.** Top-level statements of library modules that nothing reaches are dropped
+   (`src/shake.ts`). A declaration (`local x = …`, `____exports.f = …`) is kept if a kept statement
+   uses it, through a local, its module's `____exports.f`, or `M.f` of a `local M = require("m")`;
+   setup attached to it (`Foo.name = …`, `__TS__ClassExtends(Foo, …)`) goes with it; anything else
+   is kept. Any other use of a module table keeps the whole module. The program's own modules are
+   never shaken. This relies on `effect` having no top-level side effects (`"sideEffects": []`).
+6. **Minify.** Locals are renamed to the shortest names free in their scope (`src/rename.ts`, on
    `luaparse`'s AST), then comments and spaces are dropped (`src/minify.ts`). Line breaks are kept,
    so line numbers in errors match the readable bundle. Comments are already gone by then:
    `removeComments` keeps `effect`'s TSDoc out of the Lua.
@@ -72,8 +78,8 @@ spike's `run-cobalt.mjs` runs the same bundle on Cobalt, CC's actual VM.
 ## Known gaps
 
 - Not yet run in game.
-- Bundles are 0.7 MB (`examples/hello`) to 1.3 MB (the scorecard fixture, which uses most of
-  `effect`); CC's default disk is 1 MB. Whole modules are linked, even when a program uses one export.
+- Bundles are 0.26 MB (`examples/hello`) to 0.49 MB (the scorecard fixture). lualib is always
+  linked whole (87 KB before minifying).
 - Object key order isn't kept (Lua tables), so `JSON.stringify` can order keys differently.
 - Strings are bytes, not UTF-16; BigInt is a double; typed-array views are copies.
 - Stack traces point into the bundle, not the TypeScript source, and show short local names.

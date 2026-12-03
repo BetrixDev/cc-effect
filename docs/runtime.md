@@ -21,10 +21,9 @@ removed once a program has run in game.
    `os.pullEventRaw` (Effect's Scheduler and Clock use it through `setTimeout`/`setImmediate`), and
    `@cc-effect/cc` provides `CcRuntime.runMain`, `CcLogger`, `Term`, `Peripheral` and `Events` as
    Effect services. `examples/hello` and `cc-effect build` use them. Not done: running in game.
-3. **Size.** Started: dropping comments and minifying the Lua (renamed locals) took `examples/hello`
-   from 3.1 MB to 0.7 MB, checked on Cobalt. Not done: removing unused top-level declarations, so a
-   program ships only the exports it reaches (the scorecard fixture is still 1.3 MB), and loading
-   programs from memory through `agent.lua` instead of writing them to the 1 MB disk.
+3. **Size.** Done: dropping comments, shaking unused declarations and minifying (renamed locals)
+   took `examples/hello` from 3.1 MB to 0.26 MB and the scorecard fixture to 0.49 MB, checked on
+   Cobalt. Not done: loading programs from memory through `agent.lua` instead of writing them to disk.
 4. **Fidelity.**
    - Choose a string model: bytes or UTF-16.
    - Implement real typed-array views.

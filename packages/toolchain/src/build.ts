@@ -73,6 +73,7 @@ export const build = (options: { readonly entry: string; readonly cacheDir?: str
     load,
     resolve: moduleResolver(new Map(libraries.map((l) => [l.packageName, l.prefix]))),
     runtime,
+    shakeable: (module) => !program.modules.has(module),
   });
 
   const built: Built = {

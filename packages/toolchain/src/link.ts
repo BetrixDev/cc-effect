@@ -1,5 +1,6 @@
 import { minifyLua } from "./minify.ts";
 import { renameLocals } from "./rename.ts";
+import { shake } from "./shake.ts";
 
 const LUALIB = "lualib_bundle";
 
@@ -81,6 +82,7 @@ export const link = (options: {
   readonly load: (module: string) => string | undefined;
   readonly resolve: (name: string) => string;
   readonly runtime: Runtime;
+  readonly shakeable?: ((module: string) => boolean) | undefined;
 }) => {
   const sources = new Map<string, string>();
   const order: Array<string> = [];
@@ -112,10 +114,12 @@ export const link = (options: {
     }
   }
 
-  const body = (module: string) => `function(...)\n${sources.get(module) ?? ""}\nend`;
+  const linked = options.shakeable === undefined ? sources : shake(sources, options.entry, options.shakeable);
+  const modules = order.filter((m) => linked.has(m) || m === LUALIB);
+  const body = (module: string) => `function(...)\n${linked.get(module) ?? sources.get(module) ?? ""}\nend`;
   const parts = [options.runtime.prelude, LAZY_LOADER];
 
-  for (const module of order.filter((m) => m !== options.entry)) {
+  for (const module of modules.filter((m) => m !== options.entry)) {
     parts.push(
       module === LUALIB
         ? `package.preload[${JSON.stringify(module)}] = ${body(module)}\n`
@@ -130,5 +134,5 @@ export const link = (options: {
     `;(${body(options.entry)})(...)\n__P.runLoop()\n`,
   );
 
-  return { code: minifyLua(renameLocals(parts.join("\n"))), modules: order };
+  return { code: minifyLua(renameLocals(parts.join("\n"))), modules };
 };
