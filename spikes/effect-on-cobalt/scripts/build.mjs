@@ -26,8 +26,13 @@ if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== effectVersion) {
   console.log(`[build] prepared effect ${effectVersion} source`);
 }
 
-// 2. Program + tsconfig.
+// 2. Program, platform layer, injected events (for the harness), tsconfig.
 writeFileSync(join(work, "main.ts"), readFileSync(join(root, "programs", `${program}.ts`), "utf8"));
+rmSync(join(work, "platform"), { recursive: true, force: true });
+cpSync(join(root, "platform"), join(work, "platform"), { recursive: true });
+const events = join(root, "programs", `${program}.events.lua`);
+rmSync(join(work, "events.lua"), { force: true });
+if (existsSync(events)) cpSync(events, join(work, "events.lua"));
 const tsconfig = {
   compilerOptions: {
     target: "ESNext", module: "ESNext", moduleResolution: "bundler", lib: ["ESNext"],

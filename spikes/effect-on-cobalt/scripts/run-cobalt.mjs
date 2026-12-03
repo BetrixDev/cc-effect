@@ -1,5 +1,5 @@
-// Runs .work/bundle.lua on Cobalt, the Lua VM inside CC: Tweaked, with cobalt/ccbios.lua standing
-// in for the parts of CC's bios (package/require, os, bit32) a program would see in game.
+// Runs .work/bundle.lua on Cobalt, the Lua VM inside CC: Tweaked, under cobalt/ccbios.lua: a stand-in
+// for CC's bios and event queue (plus .work/events.lua, events to inject, if the program has one).
 // Needs a JDK (java + javac on PATH, or JAVA_HOME). Downloads the Cobalt jar on first run.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
@@ -30,6 +30,8 @@ if (!existsSync(compiled) || statSync(compiled).mtimeMs < statSync(runner).mtime
 
 const sep = process.platform === "win32" ? ";" : ":";
 const bundle = process.argv[2] ?? join(work, "bundle.lua");
-execFileSync(bin("java"), ["-Xss16m", "-cp", `${jar}${sep}${classes}`, "Runner", join(root, "cobalt", "ccbios.lua"), bundle], {
+const events = join(work, "events.lua");
+const runnerArgs = [join(root, "cobalt", "ccbios.lua"), bundle, ...(existsSync(events) ? [events] : [])];
+execFileSync(bin("java"), ["-Xss16m", "-cp", `${jar}${sep}${classes}`, "Runner", ...runnerArgs], {
   stdio: "inherit",
 });

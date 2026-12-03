@@ -1,4 +1,4 @@
--- Shims for JS features TSTL doesn't lower. On CC, the event loop would be os.startTimer/os.pullEvent.
+-- Shims for JS features TSTL doesn't lower, and the event loop on CC's event queue.
 if not bit32 then -- wasmoon is Lua 5.4; CC (Cobalt) has bit32 natively
   bit32 = load([[return {
     band=function(a,b) return (math.tointeger(a)&0xffffffff)&(math.tointeger(b)&0xffffffff) end,
@@ -50,25 +50,87 @@ end
 -- BigInt: fake with doubles (loses precision above 2^53 -- nanosecond epoch timestamps do).
 BigInt = function(_, x) return math.floor(tonumber(x)) end
 
--- Event loop with virtual time: setTimeout / setImmediate / clearTimeout.
-local now, seq, timers = 0, 0, {}
-Date = { now = function() return now end }
-performance = { now = function() return now end }
-function setTimeout(_, fn, ms, ...) seq = seq + 1; timers[#timers+1] = { at = now + (ms or 0), seq = seq, fn = fn }; return seq end
-function setImmediate(_, fn) return setTimeout(nil, fn, 0) end
-function clearTimeout(_, id) for i, t in ipairs(timers) do if t.seq == id then table.remove(timers, i) return end end end
-clearImmediate = clearTimeout
-function __P.runLoop()
-  local steps = 0
-  while #timers > 0 do
-    table.sort(timers, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.seq < b.seq end)
-    local t = table.remove(timers, 1)
-    now = math.max(now, t.at)
-    t.fn(nil)
-    steps = steps + 1
-    if steps > 100000 then error("event loop runaway") end
+-- Event loop on CC's event queue (as Node's sits on libuv). It runs after the main chunk and
+-- returns when no timers or immediates are left (Runtime.makeRunMain keeps an interval alive
+-- while the main fiber runs).
+--   setTimeout/setInterval -> os.startTimer; handles are stable tables (CC timer ids change).
+--   setImmediate           -> run queue, drained in SLICE_MS slices; between slices the loop
+--                             yields to CC (os.queueEvent + os.pullEventRaw), so a busy program
+--                             never hits "Too long without yielding" and events keep flowing.
+--   other events           -> listeners on __cc (an EventTarget: Stream.fromEventListener works).
+--                             An unhandled "terminate" ends the program, as os.pullEvent would.
+do
+  local SLICE_MS, YIELD_EVENT = 50, "cc_effect_yield"
+  local byTimerId, live = {}, 0
+  local queue, qhead, qtail = {}, 1, 0
+  local listeners = {}
+  local function now() return os.epoch("utc") end
+
+  Date = { now = function() return now() end }
+  performance = { now = function() return now() end }
+
+  local function arm(t) t.id = os.startTimer(math.max(0, t.ms) / 1000); byTimerId[t.id] = t end
+  local function newTimer(fn, ms, every)
+    local t = { fn = fn, ms = ms or 0, every = every }
+    live = live + 1; arm(t); return t
   end
-  print(("[loop] drained after %d tasks, virtual time %dms"):format(steps, now))
+  function setTimeout(_, fn, ms) return newTimer(fn, ms, false) end
+  function setInterval(_, fn, ms) return newTimer(fn, ms, true) end
+  function clearTimeout(_, t)
+    if type(t) ~= "table" or t.done then return end
+    t.done = true; live = live - 1
+    if t.id then byTimerId[t.id] = nil; os.cancelTimer(t.id) end
+  end
+  clearInterval = clearTimeout
+
+  function setImmediate(_, fn) local task = { fn = fn }; qtail = qtail + 1; queue[qtail] = task; return task end
+  function clearImmediate(_, task) if type(task) == "table" then task.cancelled = true end end
+
+  __cc = {}
+  function __cc:addEventListener(name, fn)
+    local list = listeners[name] or {}; listeners[name] = list; list[#list + 1] = fn
+  end
+  function __cc:removeEventListener(name, fn)
+    local list = listeners[name]; if not list then return end
+    for i = #list, 1, -1 do if list[i] == fn then table.remove(list, i); return end end
+  end
+
+  local function fire(t)
+    byTimerId[t.id] = nil
+    if t.every then arm(t) else t.done = true; live = live - 1 end
+    t.fn(nil)
+  end
+  local function dispatch(ev)
+    local list = listeners[ev[1]]
+    if not list or #list == 0 then
+      if ev[1] == "terminate" then error("Terminated", 0) end
+      return
+    end
+    local event = { table.unpack(ev, 1, ev.n) }
+    for _, fn in ipairs({ table.unpack(list) }) do fn(nil, event) end
+  end
+  local function drain()
+    local start = now()
+    while qhead <= qtail do
+      local task = queue[qhead]; queue[qhead] = nil; qhead = qhead + 1
+      if not task.cancelled then task.fn(nil) end
+      if now() - start >= SLICE_MS then return end
+    end
+  end
+
+  function __P.runLoop()
+    local yieldQueued = false
+    while true do
+      drain()
+      local busy = qhead <= qtail
+      if not busy and live == 0 then return end
+      if busy and not yieldQueued then os.queueEvent(YIELD_EVENT); yieldQueued = true end
+      local ev = table.pack(os.pullEventRaw())
+      if ev[1] == YIELD_EVENT then yieldQueued = false
+      elseif ev[1] == "timer" and byTimerId[ev[2]] then fire(byTimerId[ev[2]])
+      else dispatch(ev) end
+    end
+  end
 end
 
 -- Minimal TSTL-shaped classes so `new X` / `instanceof X` work.

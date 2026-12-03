@@ -1,4 +1,17 @@
--- Stand-in for what CC: Tweaked's bios.lua/Java APIs give programs: package/require, os, bit32.
+-- A small stand-in for CC: Tweaked's bios and event queue, for running programs off-game.
+-- Returns a driver: driver(programFn, injectedEvents?) runs the program as a coroutine the way CC
+-- does: os.pullEventRaw yields to the driver, which resumes it with the next event.
+--
+-- Time is real compute time plus jumps: while the program waits, the clock jumps to the next timer
+-- or injected event, so programs that sleep for minutes finish instantly. Timers fire on 50 ms
+-- ticks, as in game. injectedEvents = { { at = ms, "name", args... }, ... } (ms since start).
+-- The driver reports the longest time the program ran without yielding (CC kills a computer that
+-- runs ~7 s without yielding).
+
+local realNow = __nanoTime -- ms, provided by the host (Java/JS)
+local TICK = 50
+
+-- package / require (CC: from bios.lua) -------------------------------------------------------------
 package = { preload = {}, loaded = {} }
 function require(name)
   local m = package.loaded[name]; if m ~= nil then return m end
@@ -6,28 +19,17 @@ function require(name)
   m = loader(name); if m == nil then m = true end
   package.loaded[name] = m; return m
 end
-local function days2civil(z) z = z + 719468; local era = math.floor(z / 146097); local doe = z - era * 146097
-  local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
-  local y = yoe + era * 400; local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
-  local mp = math.floor((5 * doy + 2) / 153); local d = doy - math.floor((153 * mp + 2) / 5) + 1
-  local m = mp < 10 and mp + 3 or mp - 9; if m <= 2 then y = y + 1 end; return y, m, d end
-os = {
-  getenv = function() return nil end,
-  clock = function() return __nanoTime() / 1000 end,
-  epoch = function() return math.floor(__nanoTime()) end,
-  date = function(fmt, t)
-    t = t or 0; local days = math.floor(t / 86400); local secs = t - days * 86400
-    local y, m, d = days2civil(days)
-    local tt = { year = y, month = m, day = d, hour = math.floor(secs / 3600), min = math.floor(secs / 60) % 60, sec = secs % 60, wday = (days + 4) % 7 + 1 }
-    if fmt:find("%*t") then return tt end
-    return (fmt:gsub("^!", ""):gsub("%%(%a)", function(c)
-      return ({ Y = string.format("%04d", y), m = string.format("%02d", m), d = string.format("%02d", d), H = string.format("%02d", tt.hour), M = string.format("%02d", tt.min), S = string.format("%02d", tt.sec) })[c] or c end))
-  end,
-}
-do -- bit32 via arithmetic (CC: Tweaked ships a bit32 library; Cobalt alone doesn't).
+
+function printError(...) print("[stderr]", ...) end
+
+-- bit32 via arithmetic (CC ships bit32; bare Cobalt doesn't) ------------------------------------------
+if not bit32 then
   local function u32(x) return math.floor(x) % 4294967296 end
-  local function op(a, b, f) a, b = u32(a), u32(b); local r, bit = 0, 1
-    for _ = 1, 32 do local x, y = a % 2, b % 2; if f(x, y) then r = r + bit end; a, b, bit = (a - x) / 2, (b - y) / 2, bit * 2 end; return r end
+  local function op(a, b, f)
+    a, b = u32(a), u32(b); local r, bit = 0, 1
+    for _ = 1, 32 do local x, y = a % 2, b % 2; if f(x, y) then r = r + bit end; a, b, bit = (a - x) / 2, (b - y) / 2, bit * 2 end
+    return r
+  end
   bit32 = {
     band = function(a, b, ...) local r = op(a, b, function(x, y) return x == 1 and y == 1 end); if ... then return bit32.band(r, ...) end; return r end,
     bor = function(a, b, ...) local r = op(a, b, function(x, y) return x == 1 or y == 1 end); if ... then return bit32.bor(r, ...) end; return r end,
@@ -37,4 +39,92 @@ do -- bit32 via arithmetic (CC: Tweaked ships a bit32 library; Cobalt alone does
     rshift = function(a, n) return math.floor(u32(a) / 2 ^ n) end,
     arshift = function(a, n) a = u32(a); local r = math.floor(a / 2 ^ n); if a >= 2147483648 then r = r + u32(4294967296 - 2 ^ (32 - n)) end; return u32(r) end,
   }
+end
+
+-- Clock and event queue ------------------------------------------------------------------------------
+local EPOCH_BASE = 1798761600000 -- 2027-01-01T00:00:00Z, fixed so runs are reproducible
+local realStart, skipped = realNow(), 0
+local function now() return realNow() - realStart + skipped end -- ms since start
+
+local queue, timers, nextTimerId = {}, {}, 0
+local function push(ev) queue[#queue + 1] = ev end
+
+local function days2civil(z)
+  z = z + 719468; local era = math.floor(z / 146097); local doe = z - era * 146097
+  local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
+  local y = yoe + era * 400; local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
+  local mp = math.floor((5 * doy + 2) / 153); local d = doy - math.floor((153 * mp + 2) / 5) + 1
+  local m = mp < 10 and mp + 3 or mp - 9; if m <= 2 then y = y + 1 end
+  return y, m, d
+end
+
+os = {
+  getenv = function() return nil end,
+  clock = function() return now() / 1000 end,
+  epoch = function() return math.floor(EPOCH_BASE + now()) end,
+  startTimer = function(seconds)
+    nextTimerId = nextTimerId + 1
+    local due = math.ceil((now() + math.max(0, seconds) * 1000) / TICK) * TICK
+    if due <= now() then due = due + TICK end
+    timers[nextTimerId] = due
+    return nextTimerId
+  end,
+  cancelTimer = function(id) timers[id] = nil end,
+  queueEvent = function(...) push(table.pack(...)) end,
+  pullEventRaw = function(filter) return coroutine.yield(filter) end,
+  pullEvent = function(filter)
+    local ev = table.pack(coroutine.yield(filter))
+    if ev[1] == "terminate" then error("Terminated", 0) end
+    return table.unpack(ev, 1, ev.n)
+  end,
+  date = function(fmt, t)
+    t = t or os.epoch() / 1000; local days = math.floor(t / 86400); local secs = t - days * 86400
+    local y, m, d = days2civil(days)
+    local tt = { year = y, month = m, day = d, hour = math.floor(secs / 3600), min = math.floor(secs / 60) % 60, sec = math.floor(secs % 60), wday = (days + 4) % 7 + 1 }
+    if fmt:find("%*t") then return tt end
+    local fields = { Y = ("%04d"):format(y), m = ("%02d"):format(m), d = ("%02d"):format(d), H = ("%02d"):format(tt.hour), M = ("%02d"):format(tt.min), S = ("%02d"):format(tt.sec) }
+    return (fmt:gsub("^!", ""):gsub("%%(%a)", function(c) return fields[c] or c end))
+  end,
+}
+
+-- Driver ---------------------------------------------------------------------------------------------
+return function(program, injected)
+  injected = injected or {}
+  table.sort(injected, function(a, b) return a.at < b.at end)
+  local co = coroutine.create(program)
+  local filter, longest, resumes = nil, 0, 0
+
+  local function resume(...)
+    local t0 = realNow()
+    local result = table.pack(coroutine.resume(co, ...))
+    longest = math.max(longest, realNow() - t0); resumes = resumes + 1
+    if not result[1] then print("[ccemu] program error: " .. tostring(result[2])); return false end
+    filter = result[2]
+    return coroutine.status(co) ~= "dead"
+  end
+
+  -- Moves everything that is due into the queue, in time order.
+  local function collectDue()
+    local due = {}
+    for id, at in pairs(timers) do if at <= now() then due[#due + 1] = { at = at, ev = table.pack("timer", id) }; timers[id] = nil end end
+    while injected[1] and injected[1].at <= now() do local e = table.remove(injected, 1); due[#due + 1] = { at = e.at, ev = table.pack(table.unpack(e)) } end
+    table.sort(due, function(a, b) return a.at < b.at end)
+    for _, d in ipairs(due) do push(d.ev) end
+  end
+
+  local running = resume()
+  while running do
+    collectDue()
+    if #queue == 0 then
+      local nextAt
+      for _, at in pairs(timers) do if not nextAt or at < nextAt then nextAt = at end end
+      if injected[1] and (not nextAt or injected[1].at < nextAt) then nextAt = injected[1].at end
+      if not nextAt then print(("[ccemu] program is waiting for an event that will never come (t=%dms)"):format(math.floor(now()))); break end
+      skipped = skipped + math.max(0, nextAt - now())
+      collectDue()
+    end
+    local ev = table.remove(queue, 1)
+    if filter == nil or ev[1] == filter or ev[1] == "terminate" then running = resume(table.unpack(ev, 1, ev.n)) end
+  end
+  print(("[ccemu] finished at t=%dms after %d resumes; longest run without yielding: %dms"):format(math.floor(now()), resumes, math.floor(longest)))
 end

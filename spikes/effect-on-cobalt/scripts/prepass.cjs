@@ -19,9 +19,21 @@ const importBindings = (sf) =>
     return n + (c.name ? 1 : 0) + named;
   }, 0);
 
+// Some modules import their own package by name ("effect/Cause"), which would resolve to the
+// installed dist build; point them at the source copy instead.
+const root = path.resolve(process.argv[2]);
+const selfImport = (file) => (_, sub) => {
+  const target = path.join(root, sub ?? "index");
+  const resolved = fs.existsSync(`${target}.ts`) ? `${target}.ts` : path.join(target, "index.ts");
+  const rel = path.relative(path.dirname(file), resolved).replaceAll("\\", "/");
+  return `from "${rel.startsWith(".") ? rel : `./${rel}`}"`;
+};
+
 let exportedIn = 0;
-for (const file of walk(process.argv[2])) {
-  let text = fs.readFileSync(file, "utf8").replace(/\bIArguments\b/g, "ReadonlyArray<any>");
+for (const file of walk(root)) {
+  let text = fs.readFileSync(file, "utf8")
+    .replace(/\bIArguments\b/g, "ReadonlyArray<any>")
+    .replace(/from "effect(?:\/([^"]+))?"/g, selfImport(file));
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true);
   const priv = sf.statements.filter((s) =>
     (ts.isVariableStatement(s) || (ts.isFunctionDeclaration(s) && s.body) || ts.isClassDeclaration(s)) && !isExported(s));
