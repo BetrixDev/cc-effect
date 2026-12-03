@@ -37,7 +37,7 @@ const tsconfig = {
   compilerOptions: {
     target: "ESNext", module: "ESNext", moduleResolution: "bundler", lib: ["ESNext"],
     strict: true, allowImportingTsExtensions: true, noEmit: false, skipLibCheck: true,
-    types: [], outDir: "out", rootDir: ".", exactOptionalPropertyTypes: true,
+    types: ["@typescript-to-lua/language-extensions"], outDir: "out", rootDir: ".", exactOptionalPropertyTypes: true,
     plugins: [{ transform: join(root, "scripts/transform.cjs") }],
   },
   files: ["main.ts"],

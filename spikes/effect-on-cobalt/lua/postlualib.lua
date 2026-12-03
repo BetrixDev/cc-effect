@@ -232,3 +232,25 @@ do -- JSON (on CC: textutils.serialiseJSON / unserialiseJSON). Arrays = tables w
     parse = function(_, s) return dec(s) end,
   }
 end
+do -- Error as in JS. lualib's constructor sets an own `name = "Error"`, hiding the name a subclass puts
+   -- on its prototype (Data.TaggedError does), ignores `options.cause`, and makes `stack` a raw Lua
+   -- traceback. Here: name from the prototype; stack = "Name: message" plus Error.stackTraceLimit frames.
+  local E = require("lualib_bundle").Error
+  local construct = E.prototype.____constructor
+  E.prototype.name = "Error"
+  function E.prototype.____constructor(self, message, options)
+    construct(self, message)
+    rawset(self, "name", nil)
+    if type(options) == "table" and options.cause ~= nil then self.cause = options.cause end
+    local limit, frames = E.stackTraceLimit or 10, {}
+    local traceback = rawget(self, "stack")
+    if type(traceback) == "string" then
+      for frame in traceback:gmatch("\n\t([^\n]+)") do
+        if #frames >= limit then break end
+        if not frame:find("^%(%.%.%.tail calls%.%.%.%)") then frames[#frames + 1] = "\n    at " .. frame end
+      end
+    end
+    local header = self.message ~= "" and (tostring(self.name) .. ": " .. self.message) or tostring(self.name)
+    self.stack = header .. table.concat(frames)
+  end
+end

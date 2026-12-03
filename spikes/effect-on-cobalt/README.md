@@ -13,7 +13,7 @@ This is a spike. The goal is a real package (see "Next steps"), not more patches
 ## Running
 
 ```sh
-bun run spike:build [scorecard|bench|basic|cc-events] # -> .work/bundle.lua (effect source is copied into .work/)
+bun run spike:build [scorecard|bench|basic|cc-events|cc-term] # -> .work/bundle.lua (effect source is copied into .work/)
 bun run spike:cobalt                          # Cobalt; needs a JDK, downloads the Cobalt jar once
 bun run spike:wasmoon                         # Lua 5.4 in WASM: quicker loop, less faithful
 ```
@@ -23,7 +23,8 @@ of them are for files that are type-checked but never run.
 
 The harness (`cobalt/Runner.java` or `scripts/run-wasmoon.mjs`, plus `cobalt/ccbios.lua`) stands in for
 CC's bios and event queue: `package`/`require`, `os` (with `startTimer`, `queueEvent`,
-`pullEventRaw`), `bit32` and `print`. It runs the program as a coroutine the way CC does. While the
+`pullEventRaw`), `bit32`, `print`, plus `term`, `colours` and `peripheral` with a monitor on `top`.
+Screens are printed, in ANSI colour, when the program ends. It runs the program as a coroutine the way CC does. While the
 program waits, the clock jumps to the next timer or event, so long sleeps finish at once. A program
 can ship `programs/<name>.events.lua` with events to inject at given times (`char`, `redstone`,
 `terminate`, ...). The harness reports the longest stretch the program ran without yielding.
@@ -37,15 +38,24 @@ The event loop is Lua (`lua/prelude.lua`) and sits on CC's event queue, as Node'
   `os.queueEvent` and `os.pullEventRaw`, so busy programs never hit "Too long without yielding".
 - Other events go to listeners on `__cc`, an EventTarget. An unhandled `terminate` ends the program.
 
-`platform/Cc.ts` builds on that, using Effect's own APIs:
+`platform/` builds on that, using Effect's own APIs:
 
-- `Cc.events(name)` is `Stream.fromEventListener(__cc, name)`.
-- `Cc.runMain` is `Runtime.makeRunMain`. `terminate` (Ctrl+T) interrupts the main fiber, so
-  finalizers run before the program exits, and prints "Terminated".
+- `Events.events(name)` (also `Cc.events`) is `Stream.fromEventListener(__cc, name)`.
+- `Term` is a service over any CC terminal object. `Term.layer` is the computer's screen and
+  `Term.layerMonitor()` the first monitor. It has `write`, `print` (wraps and scrolls), `clear`,
+  `size` and `withColours`, which restores the previous colours afterwards.
+- `Peripheral.find` fails with `PeripheralNotFound` (a `Data.TaggedError`). `Peripheral.attached`
+  and `detached` are Streams.
+- `Logger.layer` writes `12:34:56 INFO message` through `Term`, with the level in colour and a
+  failure's Cause in red.
+- `Cc.runMain` is `Runtime.makeRunMain` with `Cc.layer` (screen `Term` plus the logger) provided, so
+  a crash is logged the same way. `terminate` (Ctrl+T) interrupts the main fiber, so finalizers
+  run before the program exits, and prints "Terminated".
 
 `programs/cc-events.ts` exercises this: a ticker on `Schedule.spaced`, redstone and `char` events as
 Streams, 100k effects of busy work (longest run without yielding: about 130 ms on Cobalt), then
-Ctrl+T running the `ensuring` finalizer.
+Ctrl+T running the `ensuring` finalizer. `programs/cc-term.ts` draws a status board on the monitor,
+recovers from a missing printer and ends on a typed failure.
 
 ## Pipeline
 
@@ -80,6 +90,7 @@ complaint and that code fails at runtime.
 | Getters on prototype objects get the prototype as `this`                    | silent              | prototypes use lualib's descriptor-aware `__index`                                                 |
 | Regex literals, `Object.create`/`is`/`hasOwn`/…, `Math.imul`, getters in object literals, `#private` | compile error | shims; JS regex engine in Lua                                                          |
 | Anonymous class expressions                                                 | TSTL crash          | name them                                                                                          |
+| lualib `Error` sets an own `name` (hides `TaggedError`'s), drops `cause`, raw Lua `stack` | silent | `Error` constructor patched to JS semantics in `postlualib.lua`                              |
 | More than 200 locals in a function                                          | Lua won't load file | export privates; lualib helpers as globals                                                         |
 
 ## Cobalt specifics
@@ -111,7 +122,8 @@ anyway. Bun bundles the same programs to 38–142 KB of JS. CC's default disk is
 - Only the harness has run the platform layer, not a computer in game. The dev agent
   (`packages/agent`) runs programs as a coroutine and forwards every event, which is what the
   loop needs.
-- No CC-styled logger or `@cc-effect/cc` services (`Term`, `Peripheral`) on real Effect yet.
+- The services live in the spike; `@cc-effect/cc` moves onto them once the toolchain package exists.
+- Stack frames point into `bundle.lua`, not the TypeScript source.
 - Typed-array views over a buffer are copies, not shared memory. There is no wrapping or clamping.
 - Strings are bytes, not UTF-16 code units: `length`, `charCodeAt` and the like differ for
   non-ASCII text.

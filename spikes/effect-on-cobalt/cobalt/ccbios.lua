@@ -87,6 +87,77 @@ os = {
   end,
 }
 
+-- Screens: term, colours and a monitor on "top" --------------------------------------------------
+colours = {}
+local colourNames = { "white", "orange", "magenta", "lightBlue", "yellow", "lime", "pink", "grey",
+  "lightGrey", "cyan", "purple", "blue", "brown", "green", "red", "black" }
+local ansi = { 97, 33, 35, 94, 93, 92, 95, 90, 37, 36, 35, 34, 33, 32, 31, 30 }
+local ansiOf = {}
+for i, name in ipairs(colourNames) do colours[name] = 2 ^ (i - 1); ansiOf[2 ^ (i - 1)] = ansi[i] end
+colors = colours
+
+local screens = {}
+local function makeScreen(name, w, h)
+  local s = { cells = {}, x = 1, y = 1, fg = colours.white, bg = colours.black, w = w, h = h }
+  local function blankRow() local row = {}; for i = 1, s.w do row[i] = { " ", colours.white } end; return row end
+  local function reset() for y = 1, s.h do s.cells[y] = blankRow() end end
+  reset()
+  local r = {}
+  function r.write(text)
+    text = tostring(text)
+    for i = 1, #text do
+      if s.y >= 1 and s.y <= s.h and s.x >= 1 and s.x <= s.w then s.cells[s.y][s.x] = { text:sub(i, i), s.fg } end
+      s.x = s.x + 1
+    end
+  end
+  function r.blit(text) r.write(text) end
+  function r.clear() reset() end
+  function r.clearLine() if s.cells[s.y] then s.cells[s.y] = blankRow() end end
+  function r.getCursorPos() return s.x, s.y end
+  function r.setCursorPos(x, y) s.x, s.y = math.floor(x), math.floor(y) end
+  function r.getSize() return s.w, s.h end
+  function r.scroll(n) for _ = 1, n do table.remove(s.cells, 1); s.cells[s.h] = blankRow() end end
+  function r.getTextColour() return s.fg end
+  function r.setTextColour(c) s.fg = c end
+  function r.getBackgroundColour() return s.bg end
+  function r.setBackgroundColour(c) s.bg = c end
+  function r.isColour() return true end
+  function r.setTextScale(scale) s.w, s.h = math.floor(w / scale), math.floor(h / scale); reset() end
+  r.getTextColor, r.setTextColor, r.isColor = r.getTextColour, r.setTextColour, r.isColour
+  screens[#screens + 1] = { name = name, s = s }
+  return r
+end
+
+local native = makeScreen("computer", 51, 19)
+term = setmetatable({ current = function() return native end, native = function() return native end }, { __index = native })
+local attachedPeripherals = { top = { type = "monitor", object = makeScreen("monitor on top", 39, 12) } }
+peripheral = {
+  find = function(t) for _, p in pairs(attachedPeripherals) do if p.type == t then return p.object end end end,
+  getNames = function() local r = {}; for n in pairs(attachedPeripherals) do r[#r + 1] = n end; return r end,
+  getType = function(n) return attachedPeripherals[n] and attachedPeripherals[n].type end,
+  wrap = function(n) return attachedPeripherals[n] and attachedPeripherals[n].object end,
+}
+
+local function dumpScreens()
+  for _, screen in ipairs(screens) do
+    local s, used = screen.s, 0
+    for y = 1, s.h do for x = 1, s.w do if s.cells[y][x][1] ~= " " then used = y end end end
+    if used > 0 then
+      print(("+-- %s (%dx%d) %s+"):format(screen.name, s.w, s.h, ("-"):rep(math.max(0, s.w - #screen.name - 12))))
+      for y = 1, used do
+        local line, fg = {}, nil
+        for x = 1, s.w do
+          local c = s.cells[y][x]
+          if c[2] ~= fg then fg = c[2]; line[#line + 1] = ("\27[%dm"):format(ansiOf[fg] or 0) end
+          line[#line + 1] = c[1]
+        end
+        print("|" .. table.concat(line) .. "\27[0m|")
+      end
+      print("+" .. ("-"):rep(s.w) .. "+")
+    end
+  end
+end
+
 -- Driver ---------------------------------------------------------------------------------------------
 return function(program, injected)
   injected = injected or {}
@@ -126,5 +197,6 @@ return function(program, injected)
     local ev = table.remove(queue, 1)
     if filter == nil or ev[1] == filter or ev[1] == "terminate" then running = resume(table.unpack(ev, 1, ev.n)) end
   end
+  dumpScreens()
   print(("[ccemu] finished at t=%dms after %d resumes; longest run without yielding: %dms"):format(math.floor(now()), resumes, math.floor(longest)))
 end

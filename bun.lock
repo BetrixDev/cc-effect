@@ -166,6 +166,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@cc-effect/tstl-plugin": "workspace:*",
+        "@typescript-to-lua/language-extensions": "catalog:",
         "effect": "catalog:",
         "typescript": "6.0.2",
         "typescript-to-lua": "catalog:",
