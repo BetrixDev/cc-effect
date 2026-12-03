@@ -25,6 +25,7 @@
     "@cc-effect/tstl-plugin": "workspace:*",
     "@typescript-to-lua/language-extensions": "catalog:",
     "effect": "catalog:",
+    "luaparse": "0.3.1",
     "typescript": "6.0.2",
     "typescript-to-lua": "catalog:",
     "wasmoon": "1.16.0"
@@ -36,6 +37,7 @@
     "@jackmacwindows/cc-types": "catalog:",
     "@jackmacwindows/craftos-types": "catalog:",
     "@types/bun": "catalog:",
+    "@types/luaparse": "0.2.13",
     "lua-types": "catalog:",
     "vitest": "catalog:"
   }

@@ -61,6 +61,7 @@ export const compilerOptions = (
     luaTarget: tstl.LuaTarget.Lua52,
     luaLibImport: tstl.LuaLibImportKind.Require,
     noHeader: true,
+    removeComments: true,
     noResolvePaths: external.flatMap((name) => [name, `${name}/*`]),
   };
 

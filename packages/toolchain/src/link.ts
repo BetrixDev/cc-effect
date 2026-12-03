@@ -1,3 +1,6 @@
+import { minifyLua } from "./minify.ts";
+import { renameLocals } from "./rename.ts";
+
 const LUALIB = "lualib_bundle";
 
 const LUALIB_LOCAL =
@@ -127,5 +130,5 @@ export const link = (options: {
     `;(${body(options.entry)})(...)\n__P.runLoop()\n`,
   );
 
-  return { code: parts.join("\n"), modules: order };
+  return { code: minifyLua(renameLocals(parts.join("\n"))), modules: order };
 };

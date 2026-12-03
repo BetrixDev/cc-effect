@@ -85,7 +85,7 @@ describe("link", () => {
     const { code, modules: linked } = link({ entry: "main", load: (m) => modules.get(m), resolve, runtime });
 
     expect(linked).toStrictEqual(["main", "effect.Effect", "effect.internal"]);
-    expect(code).toContain('__lazy("effect.Effect", function(...)');
+    expect(code).toContain('__lazy("effect.Effect",function(...)');
     expect(code).toContain('require("effect.Effect")');
     expect(code).not.toContain("effect.unused");
   });

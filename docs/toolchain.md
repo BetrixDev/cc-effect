@@ -27,6 +27,10 @@ const { output } = await emulate(code, { events: [{ at: 1000, event: ["char", "a
 4. **Runtime.** The output starts with `lua/prelude.lua` (shims and the event loop), then the
    modules, `lua/postlualib.lua` (JS built-ins) and `lua/regex.lua` (a JS RegExp engine), and ends
    by running the entry and the event loop.
+5. **Minify.** Locals are renamed to the shortest names free in their scope (`src/rename.ts`, on
+   `luaparse`'s AST), then comments and spaces are dropped (`src/minify.ts`). Line breaks are kept,
+   so line numbers in errors match the readable bundle. Comments are already gone by then:
+   `removeComments` keeps `effect`'s TSDoc out of the Lua.
 
 Code generation is fixed, so programs and libraries agree on calling conventions: Lua 5.2, full
 lualib, functions take `self`. Only type settings (`types`, `typeRoots`) come from a project's
@@ -68,8 +72,9 @@ spike's `run-cobalt.mjs` runs the same bundle on Cobalt, CC's actual VM.
 ## Known gaps
 
 - Not yet run in game.
-- Bundles are about 3 MB, above CC's default 1 MB disk. Size is the next step in `docs/runtime.md`.
+- Bundles are 0.7 MB (`examples/hello`) to 1.3 MB (the scorecard fixture, which uses most of
+  `effect`); CC's default disk is 1 MB. Whole modules are linked, even when a program uses one export.
 - Object key order isn't kept (Lua tables), so `JSON.stringify` can order keys differently.
 - Strings are bytes, not UTF-16; BigInt is a double; typed-array views are copies.
-- Stack traces point into the bundle, not the TypeScript source.
+- Stack traces point into the bundle, not the TypeScript source, and show short local names.
 - Effect's own test suite isn't run through the toolchain yet.
