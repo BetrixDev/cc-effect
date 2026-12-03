@@ -11,15 +11,16 @@ cover layers, fibers, interruption, Stream, Schema and Schedule. Warm, it runs a
 ops/s. The real blockers were silent TSTL miscompiles, not BigInt or WeakRef, and the spike works
 around all of them.
 
-The plan is to replace this package with the real `effect`. Until then it stays as the working
-fallback.
+The plan is to replace this package with the real `effect`. Nothing depends on it any more; it is
+removed once a program has run in game.
 
-1. **Toolchain package.** Turn the spike's prepass, transformer, bundler and Lua shims into a tested
-   package. Compile `effect` once into a cached Lua library that programs link against. Run a subset
-   of Effect's own tests through it, on wasmoon in vitest and on Cobalt where a JDK is available.
-2. **CC platform layer.** Build the `Scheduler` and `Clock` on `os.startTimer`, `os.queueEvent` and
-   `os.pullEvent`, plus `runMain`, a terminal logger and CC events as a `Stream`. Rebuild
-   `@cc-effect/cc` as Effect services on top.
+1. **Toolchain package.** Done: `packages/toolchain` ([`docs/toolchain.md`](toolchain.md)) compiles
+   `effect` once into a cached Lua library that programs link against, and is tested on wasmoon in
+   vitest. Not done: running a subset of Effect's own tests through it, and Cobalt in CI.
+2. **CC platform layer.** Done: the event loop sits on `os.startTimer`, `os.queueEvent` and
+   `os.pullEventRaw` (Effect's Scheduler and Clock use it through `setTimeout`/`setImmediate`), and
+   `@cc-effect/cc` provides `CcRuntime.runMain`, `CcLogger`, `Term`, `Peripheral` and `Events` as
+   Effect services. `examples/hello` and `cc-effect build` use them. Not done: running in game.
 3. **Size.** Remove unused top-level declarations at the TS level, then minify the Lua. Load programs
    from memory through `agent.lua` instead of writing them to the 1 MB disk.
 4. **Fidelity.**

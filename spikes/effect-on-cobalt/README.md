@@ -134,4 +134,6 @@ anyway. Bun bundles the same programs to 38–142 KB of JS. CC's default disk is
 
 ## Next steps
 
-See "Real `effect` on CC" in `docs/runtime.md`.
+The pipeline now lives in `packages/toolchain` (see `docs/toolchain.md`) and the platform layer in
+`packages/cc`. This spike stays as the record of how it was found; see "Real `effect` on CC" in
+`docs/runtime.md` for the plan.

@@ -1,0 +1,75 @@
+# Toolchain
+
+`@cc-effect/toolchain` compiles a program written against the real `effect` package into one Lua
+file for CC: Tweaked. `cc-effect build` and `cc-effect dev` call it on a project's `src/main.ts` and
+write `dist/main.lua`. It grew out of [`spikes/effect-on-cobalt`](../spikes/effect-on-cobalt/README.md).
+
+```ts
+import { build, emulate } from "@cc-effect/toolchain";
+
+const { code } = build({ entry: "src/main.ts" });
+const { output } = await emulate(code, { events: [{ at: 1000, event: ["char", "a"] }] });
+```
+
+## Pipeline
+
+1. **Libraries.** `effect` is compiled from its TypeScript source once per `effect` version and
+   toolchain build, into `.cc-effect/cache` in the project (about 15 s; TSTL emits nothing under
+   `node_modules`, so the cache can't live there). Dependencies that declare
+   `"cc-effect": { "source": "./src/index.ts" }`, such as `@cc-effect/cc`, are compiled the same way,
+   in place, cached by a hash of their source. Only workspace packages work this way for now.
+2. **Program.** The entry and the local files it imports are type-checked and compiled in memory
+   (about 0.5 s). Type errors fail the build with their locations. Imports of `effect` and of Lua
+   packages stay as `require` names.
+3. **Link.** `require`s are followed from the entry. `import { Effect } from "effect"` is resolved to
+   `effect/Effect` in the emitted Lua, so only modules the program reaches are linked, not every
+   module the index re-exports. Modules load lazily: a module's body runs on first field access.
+4. **Runtime.** The output starts with `lua/prelude.lua` (shims and the event loop), then the
+   modules, `lua/postlualib.lua` (JS built-ins) and `lua/regex.lua` (a JS RegExp engine), and ends
+   by running the entry and the event loop.
+
+Code generation is fixed, so programs and libraries agree on calling conventions: Lua 5.2, full
+lualib, functions take `self`. Only type settings (`types`, `typeRoots`) come from a project's
+tsconfig, for the CC global declarations. The program must use the same `effect` version as the
+toolchain.
+
+## Source rewrites
+
+TSTL handles most of `effect`; these are the rewrites that make up the difference. The transformer
+(`src/transform.ts`) runs inside TSTL, after type-checking:
+
+| JS feature                                           | Rewrite                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| `a \|\| b`, `a && b`, conditions that may be 0/""    | `__P.orElse`, `__P.andThen`, `__P.truthy` (JS falsiness) |
+| `arguments`                                          | rest parameter, destructured into the declared names     |
+| Prototype-style constructor functions                | classes, plus `__P.setClassProto` for `F.prototype = P`  |
+| Regex literals                                       | `__P.RegExp` (the Lua regex engine)                      |
+| `Object.create`/`is`/`hasOwn`/…, `Math.imul`/`clz32` | `__P.Object_*`, `__P.Math_*`                             |
+| `call`/`apply`/`bind` on untyped values              | `__P.fn_*`                                               |
+| `fn.length`, `fn.name`                               | `__P.fnProp`                                             |
+| `x[Symbol.iterator]()`                               | `__P.getIterator` (plain arrays have none)               |
+| String methods TSTL lacks (`match`, `at`, …)         | `__P.str_*`                                              |
+| Getters and setters in object literals               | `__P.defineProperty` chains                              |
+| `#private` names, anonymous class expressions        | renamed (TSTL rejects or crashes on them)                |
+
+The source prepass (`src/prepass.ts`) runs on the copy of `effect` before type-checking: it types
+`IArguments` as an array, points `effect`'s imports of itself at the copy, and exports private
+bindings of modules with over 90 of them (Lua allows 200 locals per function, and Cobalt counts
+enclosing functions' locals too).
+
+## Off-game emulator
+
+`emulate` runs a built program in wasmoon (Lua 5.4) under `lua/emulator.lua`, a stand-in for CC's
+bios and event queue. It has a 51x19 terminal, a 39x12 monitor on `top`, and events injected at
+given times. While the program waits, time jumps to the next timer or event. It prints each screen
+when the program ends, and the longest run without yielding (CC kills a computer at about 7 s). The
+spike's `run-cobalt.mjs` runs the same bundle on Cobalt, CC's actual VM.
+
+## Known gaps
+
+- Not yet run in game.
+- Bundles are about 3 MB, above CC's default 1 MB disk. Size is the next step in `docs/runtime.md`.
+- Object key order isn't kept (Lua tables), so `JSON.stringify` can order keys differently.
+- Strings are bytes, not UTF-16; BigInt is a double; typed-array views are copies.
+- Stack traces point into the bundle, not the TypeScript source.
+- Effect's own test suite isn't run through the toolchain yet.

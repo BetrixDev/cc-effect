@@ -1,16 +1,18 @@
-import { Term } from "@cc-effect/cc";
-import { Effect } from "@cc-effect/runtime";
+import { CcRuntime, Term } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
 
 const program = Effect.gen(function* () {
-  yield* Term.clear;
+  const screen = yield* Term.Term;
 
-  yield* Term.print("Hello from Effect on CC: Tweaked!");
+  yield* screen.clear;
+
+  yield* screen.print("Hello from Effect on CC: Tweaked!").pipe(screen.withColours({ text: "yellow" }));
 
   for (let tick = 1; tick <= 5; tick++) {
-    yield* Effect.sleep(1);
+    yield* Effect.sleep("1 second");
 
-    yield* Term.print(`tick ${tick}`);
+    yield* Effect.log(`tick ${tick}`);
   }
 });
 
-Effect.runMain(program);
+CcRuntime.runMain(program);

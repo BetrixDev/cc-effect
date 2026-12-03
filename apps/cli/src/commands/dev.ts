@@ -149,7 +149,9 @@ export const dev = Command.make(
       Flag.optional,
     ),
     project: Flag.Directory("project").pipe(
-      Flag.withDescription("Project to build (its tsconfig.json bundles to dist/main.lua)."),
+      Flag.withDescription(
+        "Project to build: src/main.ts, compiled with @cc-effect/toolchain to dist/main.lua.",
+      ),
       Flag.withDefault("."),
     ),
     newSession: Flag.Boolean("new-session").pipe(

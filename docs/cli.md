@@ -4,7 +4,7 @@
 
 1. Open a session on the relay: the public relay, or an in-process one for localhost/LAN.
 2. Print `wget run <installUrl>` for the user to type on each computer.
-3. Watch and rebuild with TSTL (`Bundler`).
+3. Watch and rebuild with `@cc-effect/toolchain` (`Bundler`).
 4. Diff against each agent's manifest, push changed files in chunks, then send `Restart`.
 5. Stream `Log` / `ProgramError` back, mapping Lua tracebacks to TS through source maps.
 
@@ -24,7 +24,7 @@ bun apps/cli/src/main.ts dev --relay <relay-url> --project examples/hello
 ```
 
 1. Creates a session and prints `wget run <install-url>` for each computer.
-2. Builds the project with its own `tstl` (`dist/main.lua`), then rebuilds on every change under `src/`
+2. Builds the project's `src/main.ts` with `@cc-effect/toolchain` (`dist/main.lua`), then rebuilds on every change under `src/`
    (debounced 150 ms). A failed build is logged and the computers keep the last good version.
 3. Pushes a changed bundle to every connected computer as `PutFile` chunks of 16K characters, then sends
    `Restart`. A rebuild with an identical hash (e.g. a comment-only edit) pushes nothing.

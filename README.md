@@ -23,8 +23,9 @@ restarts the program, and logs and errors stream back to your terminal.
 | `packages/protocol`       | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                  |
 | `packages/relay-core`     | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
 | `packages/agent`          | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
-| `packages/runtime`        | Lua    | Effect-shaped runtime; fibers are coroutines driven by `os.pullEvent`           |
-| `packages/cc`             | Lua    | CC APIs as Effects (`Term`, `Peripheral`, ...)                                  |
+| `packages/toolchain`      | build  | Compiles programs on the real `effect` to one Lua file; off-game emulator       |
+| `packages/cc`             | Lua    | CC as Effect services (`Term`, `Peripheral`, events as Streams, `runMain`)      |
+| `packages/runtime`        | Lua    | Earlier Effect-shaped runtime; no longer used, to be removed                    |
 | `packages/tstl-plugin`    | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
 | `packages/tsconfig`       | config | `base` (max strict), `node`, `worker`, `lua`                                    |
 | `examples/hello`          | Lua    | Smallest program                                                                |
@@ -34,7 +35,7 @@ restarts the program, and logs and errors stream back to your terminal.
 
 ```sh
 bun install            # also runs `effect-tsgo patch --oxlint` (Effect LSP and lint rules)
-bun run build          # turbo: tstl-plugin, runtime, cc, example -> examples/hello/dist/main.lua
+bun run build          # turbo: tstl-plugin, toolchain, example -> examples/hello/dist/main.lua
 bun run lint           # oxlint (type-aware, includes TS errors); `bun run lint --fix` to autofix
 bun run format         # oxfmt; CI: `bunx oxfmt --check`
 bun run typecheck
@@ -53,13 +54,12 @@ bun run deploy         # relay via Alchemy (first: bun run --cwd apps/relay alch
 
 ## Status
 
-| Piece                                     | State                                                                        |
-| ----------------------------------------- | ---------------------------------------------------------------------------- |
-| Protocol, relay routing, agent render     | Implemented, unit-tested                                                     |
-| Lua runtime (`gen`, `sleep`, `pullEvent`) | Implemented, smoke-tested in a Lua VM (not yet in-game)                      |
-| `agent.lua`                               | Written, **not yet run in-game**                                             |
-| Relay Worker + Durable Object             | Type-checks, **not yet deployed**                                            |
-| `cc-effect dev`                           | Creates a session and prints the install command; watch/push/restart is TODO |
-| Local (in-process) relay for LAN          | TODO                                                                         |
-| Source-mapped tracebacks                  | TODO (TSTL already emits `.lua.map`)                                         |
-| Real `effect` on CC                       | Spike passes on Cobalt; plan in `docs/runtime.md`                            |
+| Piece                                 | State                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Protocol, relay routing, agent render | Implemented, unit-tested                                                                                |
+| `agent.lua`                           | Written, **not yet run in-game**                                                                        |
+| Relay Worker + Durable Object         | Type-checks, **not yet deployed**                                                                       |
+| `cc-effect dev`                       | Creates a session and prints the install command; watch/push/restart is TODO                            |
+| Local (in-process) relay for LAN      | TODO                                                                                                    |
+| Source-mapped tracebacks              | TODO (TSTL already emits `.lua.map`)                                                                    |
+| Real `effect` on CC                   | Toolchain + `@cc-effect/cc` tested off-game (wasmoon, Cobalt), **not yet in-game**; `docs/toolchain.md` |

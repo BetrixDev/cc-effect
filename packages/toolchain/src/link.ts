@@ -1,0 +1,131 @@
+const LUALIB = "lualib_bundle";
+
+const LUALIB_LOCAL =
+  /^local (?:__TS__\w+|Error|RangeError|ReferenceError|SyntaxError|TypeError|URIError|Map|Set|WeakMap|WeakSet|Symbol|Promise) = ____lualib\.\w+\r?\n/gmu;
+
+const REQUIRE = /require\("([^"]+)"\)/gu;
+
+const LAZY_LOADER = `local __loaded = {}
+function __lazy(name, body)
+  package.preload[name] = function()
+    local function get() local m = __loaded[name]; if m == nil then m = body(); __loaded[name] = m end; return m end
+    return setmetatable({}, { __index = function(_, k) return get()[k] end, __newindex = function(_, k, v) get()[k] = v end, __pairs = function() return next, get(), nil end })
+  end
+end
+`;
+
+const PUBLISH_LUALIB =
+  'do local l = require("lualib_bundle"); for k, v in pairs(l) do if type(k) == "string" and k:find("^__TS__") then _G[k] = v end end end\n';
+
+/** The Lua sources linked around the program, from the package's `lua/` folder. */
+export interface Runtime {
+  readonly prelude: string;
+  readonly postlualib: string;
+  readonly regex: string;
+}
+
+/** A `require` that names a module neither the program nor the library provides. */
+export class UnresolvedModule extends Error {
+  readonly module: string;
+  readonly requiredBy: string;
+
+  constructor(module: string, requiredBy: string) {
+    super(`Cannot find Lua module "${module}" (required by "${requiredBy}")`);
+
+    this.name = "UnresolvedModule";
+    this.module = module;
+    this.requiredBy = requiredBy;
+  }
+}
+
+/**
+ * Maps `require` names to module names for the given libraries (package name -> module prefix):
+ * `"effect"` -> `effect.index`, `"effect/Stream"` -> `effect.Stream`. Other names are unchanged.
+ */
+export const moduleResolver = (libraries: ReadonlyMap<string, string>) => (name: string) => {
+  for (const [packageName, prefix] of libraries) {
+    if (name === packageName) {
+      return `${prefix}.index`;
+    }
+
+    if (name.startsWith(`${packageName}/`)) {
+      return `${prefix}.${name.slice(packageName.length + 1).replaceAll("/", ".")}`;
+    }
+  }
+
+  return name;
+};
+
+const prepare = (module: string, source: string, resolveModule: (name: string) => string) =>
+  module === LUALIB
+    ? source
+    : source
+        .replaceAll(
+          "local __arguments = {...}",
+          'local __arguments = {...}; __arguments.length = select("#", ...)',
+        )
+        .replaceAll(LUALIB_LOCAL, "")
+        .replaceAll(REQUIRE, (_match, name: string) => `require(${JSON.stringify(resolveModule(name))})`);
+
+/**
+ * Links compiled Lua modules into one file, following `require` from `entry`. Modules run lazily:
+ * `require` returns a proxy and a module's body runs on first field access, so the parts of a
+ * library the program never touches cost load time but no execution. The event loop runs after the
+ * entry module.
+ */
+export const link = (options: {
+  readonly entry: string;
+  readonly load: (module: string) => string | undefined;
+  readonly resolve: (name: string) => string;
+  readonly runtime: Runtime;
+}) => {
+  const sources = new Map<string, string>();
+  const order: Array<string> = [];
+  const pending: Array<readonly [module: string, requiredBy: string]> = [[options.entry, "<entry>"]];
+
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const [module, requiredBy] = next;
+
+    if (sources.has(module)) {
+      continue;
+    }
+
+    const raw = options.load(module);
+
+    if (raw === undefined) {
+      throw new UnresolvedModule(module, requiredBy);
+    }
+
+    const source = prepare(module, raw, options.resolve);
+
+    sources.set(module, source);
+
+    order.push(module);
+
+    const required = [...source.matchAll(REQUIRE)].map((m) => m[1] ?? "");
+
+    for (const dependency of required.toReversed()) {
+      pending.push([dependency, module]);
+    }
+  }
+
+  const body = (module: string) => `function(...)\n${sources.get(module) ?? ""}\nend`;
+  const parts = [options.runtime.prelude, LAZY_LOADER];
+
+  for (const module of order.filter((m) => m !== options.entry)) {
+    parts.push(
+      module === LUALIB
+        ? `package.preload[${JSON.stringify(module)}] = ${body(module)}\n`
+        : `__lazy(${JSON.stringify(module)}, ${body(module)})\n`,
+    );
+  }
+
+  parts.push(
+    options.runtime.postlualib,
+    options.runtime.regex,
+    PUBLISH_LUALIB,
+    `;(${body(options.entry)})(...)\n__P.runLoop()\n`,
+  );
+
+  return { code: parts.join("\n"), modules: order };
+};
