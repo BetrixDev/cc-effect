@@ -86,7 +86,7 @@ describe("link", () => {
 
     expect(linked).toStrictEqual(["main", "effect.Effect", "effect.internal"]);
     expect(code).toContain('__lazy("effect.Effect",function(...)');
-    expect(code).toContain('require("effect.Effect")');
+    expect(code).toMatch(/\w+\("effect\.Effect"\)/u);
     expect(code).not.toContain("effect.unused");
   });
 
@@ -94,7 +94,13 @@ describe("link", () => {
     const { code } = link({ entry: "main", load: (m) => modules.get(m), resolve, runtime });
 
     expect(code.trimEnd().endsWith("__P.runLoop()")).toBe(true);
-    expect(code.indexOf("-- prelude")).toBeLessThan(code.indexOf("__lazy("));
+    expect(code.indexOf("-- prelude")).toBeLessThan(code.indexOf('__lazy("'));
+  });
+
+  it("keeps its modules to itself, so running the bundle again loads them afresh", () => {
+    const { code } = link({ entry: "main", load: (m) => modules.get(m), resolve, runtime });
+
+    expect(code).not.toContain("package.");
   });
 
   it("reports a require nothing provides", () => {

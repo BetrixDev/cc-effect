@@ -9,9 +9,19 @@ const LUALIB_LOCAL =
 
 const REQUIRE = /require\("([^"]+)"\)/gu;
 
-const LAZY_LOADER = `local __loaded = {}
+const LAZY_LOADER = `local __preload, __required, __loaded, __require = {}, {}, {}, require
+local function require(name)
+  local m = __required[name]
+  if m ~= nil then return m end
+  local load = __preload[name]
+  if load == nil then return __require(name) end
+  m = load(name)
+  if m == nil then m = true end
+  __required[name] = m
+  return m
+end
 function __lazy(name, body)
-  package.preload[name] = function()
+  __preload[name] = function()
     local function get() local m = __loaded[name]; if m == nil then m = body(); __loaded[name] = m end; return m end
     return setmetatable({}, { __index = function(_, k) return get()[k] end, __newindex = function(_, k, v) get()[k] = v end, __pairs = function() return next, get(), nil end })
   end
@@ -72,7 +82,9 @@ const prepare = (module: string, source: string, resolveModule: (name: string) =
         .replaceAll(REQUIRE, (_match, name: string) => `require(${JSON.stringify(resolveModule(name))})`);
 
 /**
- * Links compiled Lua modules into one file, following `require` from `entry`. Modules run lazily:
+ * Links compiled Lua modules into one file, following `require` from `entry`. The bundle keeps its
+ * modules in its own table, not the loader's `package`, so running it again (as the dev agent does
+ * on every push) starts from fresh modules. Modules run lazily:
  * `require` returns a proxy and a module's body runs on first field access, so the parts of a
  * library the program never touches cost load time but no execution. The event loop runs after the
  * entry module.
@@ -125,12 +137,12 @@ export const link = (options: {
   const linked = options.shakeable === undefined ? sources : shake(sources, options.entry, options.shakeable);
   const modules = order.filter((m) => linked.has(m) || m === LUALIB);
   const body = (module: string) => `function(...)\n${linked.get(module) ?? sources.get(module) ?? ""}\nend`;
-  const parts = [options.runtime.prelude, LAZY_LOADER];
+  const parts = [LAZY_LOADER, options.runtime.prelude];
 
   for (const module of modules.filter((m) => m !== options.entry)) {
     parts.push(
       module === LUALIB
-        ? `package.preload[${JSON.stringify(module)}] = ${body(module)}\n`
+        ? `__preload[${JSON.stringify(module)}] = ${body(module)}\n`
         : `__lazy(${JSON.stringify(module)}, ${body(module)})\n`,
     );
   }
