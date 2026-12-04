@@ -22,6 +22,13 @@ export interface SessionCredentials {
 
 const AGENT_TAG_PREFIX = "agent:";
 
+/**
+ * Runs a send or close on one socket, ignoring its failure. A peer that went away without answering
+ * a close (a killed CLI, a computer that shut down) leaves its socket closing but still listed, and
+ * `send` on it throws; that must not fail the request or frame being handled for someone else.
+ */
+const bestEffort = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.asVoid(Effect.exit(effect));
+
 const decodeText = (message: string | Uint8Array) =>
   typeof message === "string" ? message : new TextDecoder().decode(message);
 
@@ -60,7 +67,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
       const tag = outbound.to.role === "dev" ? "dev" : `${AGENT_TAG_PREFIX}${outbound.to.id}`;
 
       for (const socket of yield* state.getWebSockets(tag)) {
-        yield* socket.send(outbound.frame);
+        yield* bestEffort(socket.send(outbound.frame));
       }
     });
 
@@ -91,7 +98,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
           }
 
           for (const old of yield* state.getWebSockets("dev")) {
-            yield* old.close(4000, "replaced");
+            yield* bestEffort(old.close(4000, "replaced"));
           }
 
           const [response] = yield* Cloudflare.upgrade({ tags: ["dev"] });
@@ -108,7 +115,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
         const id = ComputerId.make(computerId);
 
         for (const old of yield* state.getWebSockets(`${AGENT_TAG_PREFIX}${id}`)) {
-          yield* old.close(4000, "replaced");
+          yield* bestEffort(old.close(4000, "replaced"));
         }
 
         const [response] = yield* Cloudflare.upgrade({ tags: ["agent", `${AGENT_TAG_PREFIX}${id}`] });
@@ -144,7 +151,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
           yield* deliver(yield* agentLeft(agentId.value));
         }
 
-        yield* socket.close(code, reason);
+        yield* bestEffort(socket.close(code, reason));
       }),
     });
   }),
