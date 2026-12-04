@@ -203,6 +203,11 @@ function __P.fnProp(_, fn, k)
 end
 function __P.setFnProp(fn, k, v) fnProps[fn] = fnProps[fn] or {}; fnProps[fn][k] = v end
 function __P.argAt(_, args, i) return args[i + 1] end
+function __P.Array_slice(_, a, s, e)
+  local n = a.n or #a; s = s or 0; e = e or n
+  if s < 0 then s = math.max(n + s, 0) end; if e < 0 then e = math.max(n + e, 0) end; if e > n then e = n end
+  local r = {}; for i = s + 1, e do r[i - s] = a[i] end; return r
+end
 local function argsOf(t) if t == nil then return end; return table.unpack(t, 1, t.length or #t) end
 function __P.fn_call(_, fn, this, ...) if type(fn) == "function" then return fn(this, ...) end return fn:call(this, ...) end
 function __P.fn_apply(_, fn, this, args) if type(fn) == "function" then return fn(this, argsOf(args)) end return fn:apply(this, args) end

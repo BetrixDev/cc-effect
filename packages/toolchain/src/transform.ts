@@ -44,6 +44,8 @@ const STRING_METHODS = new Set([
 
 const DYNAMIC_CALLS = new Set(["call", "apply", "bind"]);
 
+const ARRAY_PROTOTYPE_CALLS = new Set(["slice"]);
+
 /** How many times each rewrite fired, for build reports. */
 export type TransformStats = Record<string, number>;
 
@@ -245,6 +247,21 @@ export const makeTransformer = (program: ts.Program, stats: TransformStats = {})
 
     const rewriteCall: (node: ts.CallExpression) => ts.Node | undefined = (node) => {
       const callee = node.expression;
+
+      if (
+        ts.isPropertyAccessExpression(callee) &&
+        callee.name.text === "call" &&
+        ts.isPropertyAccessExpression(callee.expression) &&
+        ARRAY_PROTOTYPE_CALLS.has(callee.expression.name.text) &&
+        ts.isPropertyAccessExpression(callee.expression.expression) &&
+        callee.expression.expression.name.text === "prototype" &&
+        ts.isIdentifier(callee.expression.expression.expression) &&
+        callee.expression.expression.expression.text === "Array"
+      ) {
+        count("arrayProtoCall");
+
+        return callShim(`Array_${callee.expression.name.text}`, visitArgs(node.arguments));
+      }
 
       if (ts.isPropertyAccessExpression(callee)) {
         const name = callee.name.text;
