@@ -102,8 +102,8 @@ What it caught that wasmoon and bare Cobalt could not:
 
 ## Known gaps
 
-- Not yet run in a Minecraft world: the headless runner is CC's real computer, but without the
-  game's peripherals (only its own monitor stand-in) or HTTP.
+- The headless runner is CC's real computer, but without the game's peripherals (only its own
+  monitor stand-in); programs using other peripherals are only checked in a world.
 - The function metatable (for `fn.length`, `fn.call`) is VM-wide, so it applies to every program
   on the computer, not just this one.
 - Once, for a few minutes, `Effect.log` output didn't appear on a headless computer and couldn't be

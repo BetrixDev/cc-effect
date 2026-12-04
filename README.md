@@ -53,12 +53,12 @@ bun run deploy         # relay via Alchemy (first: bun run --cwd apps/relay alch
 
 ## Status
 
-| Piece                                 | State                                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Protocol, relay routing, agent render | Implemented, unit-tested                                                                                                        |
-| `agent.lua`                           | Runs on a headless CC: Tweaked computer against a stand-in dev server (install, push, restart, logs); not yet against the relay |
-| Relay Worker + Durable Object         | Type-checks, **not yet deployed**                                                                                               |
-| `cc-effect dev`                       | Creates a session and prints the install command; watch/push/restart is TODO                                                    |
-| Local (in-process) relay for LAN      | TODO                                                                                                                            |
-| Source-mapped tracebacks              | TODO (TSTL already emits `.lua.map`)                                                                                            |
-| Real `effect` on CC                   | Runs on CC's own computer core, headless (0.26–0.5 MB bundles); not yet in a Minecraft world; `docs/toolchain.md`               |
+| Piece                                 | State                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Protocol, relay routing, agent render | Implemented, unit-tested                                                                          |
+| `agent.lua`                           | Works in game through the deployed relay; tested on a headless CC computer                        |
+| Relay Worker + Durable Object         | Type-checks, **not yet deployed**                                                                 |
+| `cc-effect dev`                       | Creates a session and prints the install command; watch/push/restart is TODO                      |
+| Local (in-process) relay for LAN      | TODO                                                                                              |
+| Source-mapped tracebacks              | TODO (TSTL already emits `.lua.map`)                                                              |
+| Real `effect` on CC                   | Works in game (`examples/hello` via `cc-effect dev`); 0.26–0.5 MB bundles; `docs/effect-on-cc.md` |
