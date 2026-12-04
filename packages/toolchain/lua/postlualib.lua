@@ -51,6 +51,19 @@ do -- defineProperty on a function: record value-descriptors in the side table, 
     return orig(target, key, desc)
   end
 end
+do -- Object.assign from a function (effect/ui builders are functions with fields): copy its fields too.
+  local l = require("lualib_bundle")
+  l.__TS__ObjectAssign = function(target, ...)
+    for i = 1, select("#", ...) do
+      local source = select(i, ...)
+      local kind = type(source)
+      if kind == "table" or kind == "function" then
+        for key, value in pairs(source) do target[key] = value end
+      end
+    end
+    return target
+  end
+end
 do -- Prototype objects: use TSTL's descriptor-aware __index (passes the instance as `this` to getters).
   local l = require("lualib_bundle")
   local probe = {}; l.__TS__ObjectDefineProperty(probe, "x", { get = function() return 1 end })
@@ -254,5 +267,35 @@ do -- Error as in JS. lualib's constructor sets an own `name = "Error"`, hiding 
     local message = rawget(self, "message")
     local header = type(message) == "string" and message ~= "" and (tostring(self.name) .. ": " .. message) or tostring(self.name)
     self.stack = header .. table.concat(frames)
+  end
+end
+do -- Array and string method calls on values typed `any`, which TSTL emits as plain method calls:
+   -- the object's own method if it has one, else the array (or string) method.
+  local l = require("lualib_bundle")
+  local array = {
+    push = l.__TS__ArrayPush, unshift = l.__TS__ArrayUnshift, slice = l.__TS__ArraySlice,
+    splice = l.__TS__ArraySplice, concat = l.__TS__ArrayConcat, join = l.__TS__ArrayJoin,
+    indexOf = l.__TS__ArrayIndexOf, includes = l.__TS__ArrayIncludes, map = l.__TS__ArrayMap,
+    filter = l.__TS__ArrayFilter, forEach = l.__TS__ArrayForEach, reduce = l.__TS__ArrayReduce,
+    some = l.__TS__ArraySome, every = l.__TS__ArrayEvery, find = l.__TS__ArrayFind,
+    findIndex = l.__TS__ArrayFindIndex, sort = l.__TS__ArraySort, reverse = l.__TS__ArrayReverse,
+    flat = l.__TS__ArrayFlat, flatMap = l.__TS__ArrayFlatMap, at = l.__TS__ArrayAt,
+    pop = function(a) local n = #a; if n == 0 then return nil end; local v = a[n]; a[n] = nil; return v end,
+    shift = function(a) return table.remove(a, 1) end,
+  }
+  local str = {
+    slice = l.__TS__StringSlice, indexOf = l.__TS__StringIndexOf, includes = l.__TS__StringIncludes,
+    startsWith = l.__TS__StringStartsWith, endsWith = l.__TS__StringEndsWith, trim = l.__TS__StringTrim,
+    at = function(s, i) return __P.str_at(nil, s, i) end,
+  }
+  function __P.anyCall(_, o, name, ...)
+    local kind, f = type(o), nil
+    if kind == "string" then f = str[name]
+    elseif kind == "table" then
+      f = o[name]
+      if f == nil then f = array[name] end
+    end
+    if f == nil then error("attempt to call method '" .. name .. "' of a " .. kind .. " value", 2) end
+    return f(o, ...)
   end
 end

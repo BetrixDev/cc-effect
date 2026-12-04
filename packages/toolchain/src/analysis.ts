@@ -186,5 +186,11 @@ export const typeQueries = (checker: ts.TypeChecker) => {
     return callable && type.getConstructSignatures().length === 0;
   };
 
-  return { jsOnlyFalsy, isStringTyped, isUntypedCallable, isPlainFunction };
+  const isAnyTyped = (expr: ts.Node) => {
+    const type = typeAt(checker, expr);
+
+    return type !== undefined && (type.flags & ts.TypeFlags.Any) !== 0;
+  };
+
+  return { jsOnlyFalsy, isStringTyped, isUntypedCallable, isPlainFunction, isAnyTyped };
 };

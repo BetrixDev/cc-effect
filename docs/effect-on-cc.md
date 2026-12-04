@@ -33,4 +33,7 @@ them.
      computer.
    - Report TSTL bugs upstream (`arguments`, anonymous class crash, local limit) and the Cobalt
      local-limit difference.
-7. **Effect UI on monitors** on top of that.
+7. **Effect UI on monitors.** Started: `effect` 4.2.0 ships the UI core as `effect/ui`, and a
+   component mounted on a minimal CC host (`packages/toolchain/fixtures/ui-counter.ts`) runs on the
+   headless computer: clicks reach `update` and the view renders again. Next: a `@cc-effect/ui`
+   package with a real vocabulary, layout, colours, monitors and touch.

@@ -45,7 +45,7 @@ const toolchainHash = () => {
   const hash = createHash("sha256").update(`${effectVersion}\n${tstl.version}\n`);
 
   for (const file of walkFiles(import.meta.dirname, (name) =>
-    /^(?:transform|analysis|prepass|tstl|library)\.[jt]s$/u.test(name),
+    /^(?:transform|shimmed|analysis|prepass|tstl|library)\.[jt]s$/u.test(name),
   )) {
     hash.update(readFileSync(file));
   }
@@ -93,9 +93,20 @@ const writeLibrary = (
   renameSync(work, dir);
 };
 
+const uiModules = (effectSrc: string) => {
+  const ui = join(effectSrc, "ui");
+
+  return existsSync(ui)
+    ? readdirSync(ui)
+        .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
+        .map((file) => join(ui, file))
+    : [];
+};
+
 /**
  * Compiles `effect` from its TypeScript source to Lua modules under `cacheDir`, once per `effect`
- * version and toolchain build. TSTL diagnostics are returned, not thrown: most are about code CC
+ * version and toolchain build, with the host-neutral `effect/ui` modules (not `ui/html` or
+ * `ui/testing`), which `effect`'s index doesn't reach. TSTL diagnostics are returned, not thrown: most are about code CC
  * programs never reach (Node-only APIs); the list is kept in the library's `diagnostics.txt`.
  */
 export const compileEffect = (cacheDir: string) => {
@@ -111,7 +122,7 @@ export const compileEffect = (cacheDir: string) => {
       prepareEffectSource(join(dirname(effectPackageJson), "src"), join(src, "effect"));
 
       const program = ts.createProgram({
-        rootNames: [join(src, "effect", "index.ts"), languageExtensions],
+        rootNames: [join(src, "effect", "index.ts"), ...uiModules(join(src, "effect")), languageExtensions],
         options: compilerOptions(src, join(work, "lua"), ["effect"]),
       });
 

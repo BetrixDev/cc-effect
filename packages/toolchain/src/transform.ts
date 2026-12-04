@@ -7,44 +7,7 @@ import {
   typeQueries,
   usesArguments,
 } from "./analysis.ts";
-
-const SHIM_STATIC = new Map<string, ReadonlySet<string>>([
-  [
-    "Object",
-    new Set([
-      "create",
-      "hasOwn",
-      "is",
-      "freeze",
-      "getPrototypeOf",
-      "setPrototypeOf",
-      "defineProperties",
-      "isExtensible",
-      "getOwnPropertySymbols",
-      "getOwnPropertyNames",
-    ]),
-  ],
-  ["Math", new Set(["imul", "clz32"])],
-  ["Number", new Set(["isSafeInteger"])],
-  ["String", new Set(["fromCodePoint"])],
-]);
-
-const STRING_METHODS = new Set([
-  "match",
-  "matchAll",
-  "search",
-  "lastIndexOf",
-  "codePointAt",
-  "at",
-  "normalize",
-  "localeCompare",
-  "toLocaleUpperCase",
-  "toLocaleLowerCase",
-]);
-
-const DYNAMIC_CALLS = new Set(["call", "apply", "bind"]);
-
-const ARRAY_PROTOTYPE_CALLS = new Set(["slice"]);
+import { ANY_METHODS, ARRAY_PROTOTYPE_CALLS, DYNAMIC_CALLS, SHIM_STATIC, STRING_METHODS } from "./shimmed.ts";
 
 /** How many times each rewrite fired, for build reports. */
 export type TransformStats = Record<string, number>;
@@ -65,7 +28,7 @@ export const makeTransformer = (program: ts.Program, stats: TransformStats = {})
     stats[rule] = (stats[rule] ?? 0) + 1;
   };
 
-  const { jsOnlyFalsy, isStringTyped, isUntypedCallable, isPlainFunction } = typeQueries(checker);
+  const { jsOnlyFalsy, isStringTyped, isUntypedCallable, isPlainFunction, isAnyTyped } = typeQueries(checker);
 
   return (ctx: ts.TransformationContext) => (sf: ts.SourceFile) => {
     const f = ctx.factory;
@@ -270,6 +233,16 @@ export const makeTransformer = (program: ts.Program, stats: TransformStats = {})
           count("strMethods");
 
           return callShim(`str_${name}`, [visitExpression(callee.expression), ...visitArgs(node.arguments)]);
+        }
+
+        if (ANY_METHODS.has(name) && callee.questionDotToken === undefined && isAnyTyped(callee.expression)) {
+          count("anyMethod");
+
+          return callShim("anyCall", [
+            visitExpression(callee.expression),
+            f.createStringLiteral(name),
+            ...visitArgs(node.arguments),
+          ]);
         }
 
         if (DYNAMIC_CALLS.has(name) && isUntypedCallable(callee.expression)) {

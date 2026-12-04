@@ -38,4 +38,12 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
     expect(run.monitor?.slice(0, 2)).toStrictEqual(["Status (39x12)", "shielding: LOW"]);
     expect(withoutTime(run.screen)).toContain("WARN no printer attached");
   });
+
+  it("runs an effect/ui component: clicks update its Model and it renders again", async () => {
+    const clicks = [4000, 4500, 5000].map((at) => ({ at, event: ["mouse_click", 1, 3, 2] as const }));
+
+    const run = await runFixture("ui-counter", { events: clicks, seconds: 1 });
+
+    expect(run.screen.slice(0, 2)).toStrictEqual(["Count: 3", " Add one"]);
+  });
 });

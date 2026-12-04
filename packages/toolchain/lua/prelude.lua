@@ -22,13 +22,23 @@ function __P.Object_create(_, proto)
   if proto ~= nil then setmetatable(o, __P.asProto(proto)) end
   return o
 end
-function __P.Object_getPrototypeOf(_, o) local mt = getmetatable(o); return mt end
+function __P.Object_getPrototypeOf(_, o)
+  if type(o) == "function" then return __P.fnProto(o) end
+  local mt = getmetatable(o); return mt
+end
 function __P.Object_setPrototypeOf(_, o, proto)
+  if type(o) == "function" then
+    if proto ~= nil then __P.asProto(proto) end
+    __P.setFnProto(o, proto); return o
+  end
   if type(o) ~= "table" then return o end
   if proto ~= nil then __P.asProto(proto) end
   setmetatable(o, proto); return o
 end
-function __P.Object_hasOwn(_, o, k) return rawget(o, k) ~= nil end
+function __P.Object_hasOwn(_, o, k)
+  if type(o) == "function" then return __P.fnHasOwn(o, k) end
+  return rawget(o, k) ~= nil
+end
 function __P.Object_is(_, a, b) if a ~= a and b ~= b then return true end; return rawequal(a, b) end
 function __P.Object_freeze(_, o) return o end
 function __P.Object_isExtensible(_, o) return true end
@@ -224,12 +234,22 @@ do
     apply = function(fn, this, args) return fn(this, argsOf(args)) end,
     bind = function(fn, this, ...) return __P.fn_bind(nil, fn, this, ...) end,
   }
+  -- A function's prototype (Object.setPrototypeOf(fn, P), as effect/ui does for components);
+  -- Function.prototype when none was set.
+  local fnProtos = setmetatable({}, { __mode = "k" })
+  Function = { prototype = methods }
+  function __P.setFnProto(fn, proto) fnProtos[fn] = proto end
+  function __P.fnHasOwn(fn, k) local p = fnProps[fn]; return p ~= nil and p[k] ~= nil end
+  function __P.fnProto(fn) return fnProtos[fn] or methods end
   debug.setmetatable(print, {
     __index = function(fn, k)
       local p = fnProps[fn]; if p and p[k] ~= nil then return p[k] end
+      local proto = fnProtos[fn]
+      if proto ~= nil then local v = proto[k]; if v ~= nil then return v end end
       if methods[k] then return methods[k] end
       if k == "length" or k == "name" then return __P.fnProp(nil, fn, k) end
     end,
     __newindex = function(fn, k, v) __P.setFnProp(fn, k, v) end,
+    __pairs = function(fn) return next, fnProps[fn] or {}, nil end,
   })
 end

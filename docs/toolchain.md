@@ -104,11 +104,16 @@ What it caught that wasmoon and bare Cobalt could not:
 
 - The headless runner is CC's real computer, but without the game's peripherals (only its own
   monitor stand-in); programs using other peripherals are only checked in a world.
-- The function metatable (for `fn.length`, `fn.call`) is VM-wide, so it applies to every program
+- The function metatable (for `fn.length`, `fn.call`, and functions with fields and a prototype,
+  as `effect/ui` components and element builders are) is VM-wide, so it applies to every program
   on the computer, not just this one.
-- Once, for a few minutes, `Effect.log` output didn't appear on a headless computer and couldn't be
-  reproduced since; the tests would show it again.
-- Bundles are 0.26 MB (`examples/hello`) to 0.49 MB (the scorecard fixture). lualib is always
+- A CC event nothing listens for is dropped, as in JS. A program that is still starting misses
+  events, so tests on the headless computer schedule theirs a few seconds of game time in: at
+  `tickMs: 5`, 1 s of game time is 100 ms, less than a loaded machine needs to start effect.
+- `effect/ui` is compiled in (its host-neutral modules, with `#ui/dev` and `#ui/hot` mapped to
+  their production builds). Array and string methods called on `any`-typed values go through a
+  runtime check (`__P.anyCall`), since TSTL can't tell an array from an object there.
+- Bundles are 0.27 MB (`examples/hello`) to 0.51 MB (the `effect/ui` counter fixture). lualib is always
   linked whole (87 KB before minifying).
 - Object key order isn't kept (Lua tables), so `JSON.stringify` can order keys differently.
 - Strings are bytes, not UTF-16; BigInt is a double; typed-array views are copies.

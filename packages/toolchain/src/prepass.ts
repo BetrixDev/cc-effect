@@ -31,6 +31,11 @@ const importBindingCount = (sf: ts.SourceFile) =>
     return n + (clause.name === undefined ? 0 : 1) + namedCount;
   }, 0);
 
+const SUBPATH_IMPORTS = new Map([
+  ["#ui/dev", "ui/internal/devOff"],
+  ["#ui/hot", "ui/html/internal/hotOff"],
+]);
+
 const selfImportTarget = (root: string, file: string, subpath: string | undefined) => {
   const target = join(root, subpath ?? "index");
 
@@ -46,6 +51,7 @@ const selfImportTarget = (root: string, file: string, subpath: string | undefine
  * Source-level rewrites of one `effect` module, for what must happen before type-checking:
  * - `IArguments` becomes `ReadonlyArray<any>`, so TSTL indexes `arguments` as a 1-based array.
  * - Imports of the package by its own name (`"effect/Cause"`) point at the source copy.
+ * - Its subpath imports (`"#ui/dev"`, `"#ui/hot"`) point at their production modules.
  * - In modules with more than 90 private top-level bindings, those get `export`, so TSTL emits
  *   them as fields instead of locals (Lua allows 200 locals per function; TSTL decides from symbols).
  */
@@ -55,6 +61,10 @@ export const prepareSource = (text: string, file: string, root: string) => {
     .replaceAll(
       /from "effect(?:\/([^"]+))?"/gu,
       (_match, subpath: string | undefined) => `from "${selfImportTarget(root, file, subpath)}"`,
+    )
+    .replaceAll(
+      /from "(#ui\/(?:dev|hot))"/gu,
+      (_match, name: string) => `from "${selfImportTarget(root, file, SUBPATH_IMPORTS.get(name))}"`,
     );
 
   const sf = ts.createSourceFile(file, out, ts.ScriptTarget.ESNext, true);
