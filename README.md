@@ -25,7 +25,6 @@ restarts the program, and logs and errors stream back to your terminal.
 | `packages/agent`          | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
 | `packages/toolchain`      | build  | Compiles programs on the real `effect` to one Lua file; off-game emulator       |
 | `packages/cc`             | Lua    | CC as Effect services (`Term`, `Peripheral`, events as Streams, `runMain`)      |
-| `packages/runtime`        | Lua    | Earlier Effect-shaped runtime; no longer used, to be removed                    |
 | `packages/tstl-plugin`    | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
 | `packages/tsconfig`       | config | `base` (max strict), `node`, `worker`, `lua`                                    |
 | `examples/hello`          | Lua    | Smallest program                                                                |

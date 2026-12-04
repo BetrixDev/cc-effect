@@ -29,11 +29,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["packages/runtime/src/internal/**"],
-      rules: { "typescript/no-unsafe-type-assertion": "off", "quality/no-unknown-returns": "off" },
-    },
-    {
-      files: ["packages/runtime/**", "packages/cc/**", "examples/**"],
+      files: ["packages/cc/**", "examples/**"],
       env: { builtin: true, browser: false, node: false },
     },
     {

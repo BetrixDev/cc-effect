@@ -16,7 +16,6 @@
 | `effecttsgo/unstable-api-usage`: off                            | Effect v4 marks its whole CLI/HTTP/platform surface (and `@effect/vitest`) unstable. We pin `effect` exactly instead. |
 | `import/no-namespace`: off                                      | Effect's idiomatic style is `import * as Effect from "effect/Effect"`, which also keeps it tree-shakeable.            |
 | `typescript/explicit-module-boundary-types`: off                | Conflicts with `landmines/no-explicit-return-types`; contracts are pinned with type arguments or `satisfies`.         |
-| `packages/runtime/src/internal/**`: unsafe casts allowed        | The interpreter erases types internally (ops hold `unknown`); the public API stays typed.                             |
 | Lua-target packages: no Node/browser env                        | Only CC globals (from `@jackmacwindows/*` types) exist there.                                                         |
 | `alchemy.run.ts`: `no-console` off                              | Deploy script output.                                                                                                 |
 | `spikes/**`: not linted or formatted                            | Throwaway experiments (CJS build scripts, Lua shims); code that graduates moves into a package and meets the rules.   |

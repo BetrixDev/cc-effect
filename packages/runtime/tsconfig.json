@@ -1,8 +1,0 @@
-{
-  "extends": "@cc-effect/tsconfig/lua.json",
-  "compilerOptions": {
-    "outDir": "dist",
-    "rootDir": "src"
-  },
-  "include": ["src"]
-}
