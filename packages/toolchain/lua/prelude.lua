@@ -1,4 +1,7 @@
 -- Shims for JS features TSTL doesn't lower, and the event loop on CC's event queue.
+-- globalThis is the program's environment: CC runs a program in its own table that falls back to _G,
+-- so globals the runtime defines (RegExp, Map, ...) must be read and written there, not in _G.
+_G = _ENV
 if not bit32 then -- wasmoon is Lua 5.4; CC (Cobalt) has bit32 natively
   bit32 = load([[return {
     band=function(a,b) return (math.tointeger(a)&0xffffffff)&(math.tointeger(b)&0xffffffff) end,

@@ -5,7 +5,8 @@
   "description": "Compiles programs written against the real `effect` package to a single Lua file for CC: Tweaked.",
   "files": [
     "dist",
-    "lua"
+    "lua",
+    "headless"
   ],
   "type": "module",
   "main": "./dist/index.js",
@@ -14,6 +15,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./craftos": {
+      "types": "./dist/craftos.d.ts",
+      "default": "./dist/craftos.js"
     }
   },
   "scripts": {

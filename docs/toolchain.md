@@ -75,9 +75,39 @@ given times. While the program waits, time jumps to the next timer or event. It 
 when the program ends, and the longest run without yielding (CC kills a computer at about 7 s). The
 spike's `run-cobalt.mjs` runs the same bundle on Cobalt, CC's actual VM.
 
+## Headless CC: Tweaked
+
+`@cc-effect/toolchain/craftos` runs a built program on a real CC: Tweaked computer without
+Minecraft: CC's own core library (1.122.0), BIOS, ROM and CraftOS shell on Cobalt, with its yield
+timeout and 1 MB disk (`headless/HeadlessComputer.java`). It needs a JDK; `prepareCraftOS`
+downloads the jars into `.craftos/` once and compiles the runner.
+
+```ts
+import { runOnCraftOS } from "@cc-effect/toolchain/craftos";
+
+const { screen, monitor } = await runOnCraftOS(code, { monitor: true, events, tickMs: 5 });
+```
+
+The program runs through the shell from `startup.lua`; the computer shuts down when it returns.
+Game ticks are driven from the host, so `tickMs` below 50 runs timers faster than in game (CPU-bound
+work does not speed up). `--monitor` attaches a 39x12 monitor on `top`. The tests run the
+scorecard, events and monitor fixtures this way when a JDK is installed.
+
+What it caught that wasmoon and bare Cobalt could not:
+
+- A program runs in its own environment table on CC, not in `_G`. `effect` reads
+  `globalThis.RegExp`, which is `_G.RegExp` in Lua, so the runtime's globals were invisible to it.
+  The prelude now sets `_G = _ENV`, which also keeps the runtime's globals out of the shared `_G`.
+- lualib wasn't linked into programs that don't use `effect`; file names with dots didn't link.
+
 ## Known gaps
 
-- Not yet run in game.
+- Not yet run in a Minecraft world: the headless runner is CC's real computer, but without the
+  game's peripherals (only its own monitor stand-in) or HTTP.
+- The function metatable (for `fn.length`, `fn.call`) is VM-wide, so it applies to every program
+  on the computer, not just this one.
+- Once, for a few minutes, `Effect.log` output didn't appear on a headless computer and couldn't be
+  reproduced since; the tests would show it again.
 - Bundles are 0.26 MB (`examples/hello`) to 0.49 MB (the scorecard fixture). lualib is always
   linked whole (87 KB before minifying).
 - Object key order isn't kept (Lua tables), so `JSON.stringify` can order keys differently.

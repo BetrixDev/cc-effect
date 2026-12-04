@@ -14,12 +14,13 @@ export const languageExtensions = join(
   "index.d.ts",
 );
 
-/** `src/x/y.lua` -> `src.x.y`. */
+/** `src/x/y.lua` -> `src.x.y`. Dots inside a file or folder name become `_`, as TSTL names them. */
 export const toModuleName = (path: string) =>
   path
     .replace(/\.(?:lua|tsx?)$/u, "")
-    .replaceAll("\\", "/")
-    .replaceAll("/", ".");
+    .split(/[\\/]/u)
+    .map((segment) => segment.replaceAll(".", "_"))
+    .join(".");
 
 /** The compiler options a project's `tsconfig.json` sets, if it has one. */
 export const readTsconfig = (dir: string) => {

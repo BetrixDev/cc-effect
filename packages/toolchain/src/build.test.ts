@@ -4,6 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { build } from "./build.ts";
 import { CompileFailed } from "./diagnostics.ts";
 import { emulate } from "./emulate.ts";
+import { fixtureEvents } from "./test/fixtureEvents.ts";
 import type { ScheduledEvent } from "./emulate.ts";
 
 const fixtures = join(import.meta.dirname, "..", "fixtures");
@@ -51,14 +52,7 @@ describe("build", () => {
   });
 
   it("drives timers and CC events as Streams, and runs finalizers on terminate", async () => {
-    const { output } = await run("events", [
-      { at: 1200, event: ["redstone"] },
-      { at: 1500, event: ["char", "h"] },
-      { at: 1600, event: ["key", 35, false] },
-      { at: 1700, event: ["char", "i"] },
-      { at: 1800, event: ["char", "!"] },
-      { at: 4000, event: ["terminate"] },
-    ]);
+    const { output } = await run("events", fixtureEvents);
 
     const screen = screenLines(output, "computer").map((line) => line.replace(/^\d\d:\d\d:\d\d /u, ""));
 
@@ -108,6 +102,25 @@ describe("build", () => {
       expect(() => build({ entry })).toThrow(/type-error\.tmp\.ts\(2,14\)/u);
     } finally {
       rmSync(entry, { force: true });
+    }
+  });
+
+  it("runs programs that don't use effect, from files with dots in their names", async () => {
+    const entry = join(fixtures, "plain.tmp.ts");
+    const helper = join(fixtures, "helper.tmp.ts");
+
+    writeFileSync(helper, 'export const greeting = "plain Lua";\n');
+
+    writeFileSync(entry, 'import { greeting } from "./helper.tmp.ts";\n\nprint(greeting);\n');
+
+    try {
+      const { output } = await emulate(build({ entry }).code);
+
+      expect(output).toContain("plain Lua");
+    } finally {
+      rmSync(entry, { force: true });
+
+      rmSync(helper, { force: true });
     }
   });
 });

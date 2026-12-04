@@ -114,6 +114,14 @@ export const link = (options: {
     }
   }
 
+  const lualib = sources.has(LUALIB) ? undefined : options.load(LUALIB);
+
+  if (lualib !== undefined) {
+    sources.set(LUALIB, lualib);
+
+    order.unshift(LUALIB);
+  }
+
   const linked = options.shakeable === undefined ? sources : shake(sources, options.entry, options.shakeable);
   const modules = order.filter((m) => linked.has(m) || m === LUALIB);
   const body = (module: string) => `function(...)\n${linked.get(module) ?? sources.get(module) ?? ""}\nend`;

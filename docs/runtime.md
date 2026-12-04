@@ -20,7 +20,8 @@ removed once a program has run in game.
 2. **CC platform layer.** Done: the event loop sits on `os.startTimer`, `os.queueEvent` and
    `os.pullEventRaw` (Effect's Scheduler and Clock use it through `setTimeout`/`setImmediate`), and
    `@cc-effect/cc` provides `CcRuntime.runMain`, `CcLogger`, `Term`, `Peripheral` and `Events` as
-   Effect services. `examples/hello` and `cc-effect build` use them. Not done: running in game.
+   Effect services. `examples/hello` and `cc-effect build` use them. They run on a headless CC:
+   Tweaked computer (CC's own core library) in the tests. Not done: a Minecraft world.
 3. **Size.** Done: dropping comments, shaking unused declarations and minifying (renamed locals)
    took `examples/hello` from 3.1 MB to 0.26 MB and the scorecard fixture to 0.49 MB, checked on
    Cobalt. Not done: loading programs from memory through `agent.lua` instead of writing them to disk.
