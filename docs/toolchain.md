@@ -24,6 +24,9 @@ const { output } = await emulate(code, { events: [{ at: 1000, event: ["char", "a
 3. **Link.** `require`s are followed from the entry. `import { Effect } from "effect"` is resolved to
    `effect/Effect` in the emitted Lua, so only modules the program reaches are linked, not every
    module the index re-exports. Modules load lazily: a module's body runs on first field access.
+   A module whose top level calls into another module (a registration, like `effect/ui`'s
+   `subscriptions.load(sync)` in `Subscription.ts`) runs as soon as it is required, as an import
+   would; otherwise its registration would wait for a field access that may never come.
 4. **Runtime.** The output starts with `lua/prelude.lua` (shims and the event loop), then the
    modules, `lua/postlualib.lua` (JS built-ins) and `lua/regex.lua` (a JS RegExp engine), and ends
    by running the entry and the event loop.
@@ -63,9 +66,17 @@ TSTL handles most of `effect`; these are the rewrites that make up the differenc
 | `#private` names, anonymous class expressions        | renamed (TSTL rejects or crashes on them)                |
 
 The source prepass (`src/prepass.ts`) runs on the copy of `effect` before type-checking: it types
-`IArguments` as an array, points `effect`'s imports of itself at the copy, and exports private
-bindings of modules with over 90 of them (Lua allows 200 locals per function, and Cobalt counts
-enclosing functions' locals too).
+`IArguments` as an array, points `effect`'s imports of itself at the copy, maps `effect/ui`'s
+`#ui/dev` and `#ui/hot` imports to their production modules, and exports private bindings of
+modules with over 90 of them (Lua allows 200 locals per function, and Cobalt counts enclosing
+functions' locals too). It also patches three spots that compile to wrong Lua:
+
+- `MutableList` cleared a taken slot (`array[offset] = undefined`). In Lua that leaves a hole, `#`
+  shrinks, and the next append lands behind the read offset, so a Queue lost every message after
+  its first waiting take (and `Stream.merge`, built on one, emitted `nil` chunks).
+- `Stream.tick` emitted `[undefined]`, an empty table in Lua, so it never emitted. It emits `true`.
+- `effect/ui` calls another module's `export let loaded` optionally (`subscriptionCore.loaded?.(inst)`);
+  TSTL emitted that call on the calling module's own exports. It reads the value into a local first.
 
 ## Off-game emulator
 
@@ -90,7 +101,9 @@ const { screen, monitor } = await runOnCraftOS(code, { monitor: true, events, ti
 
 The program runs through the shell from `startup.lua`; the computer shuts down when it returns.
 Game ticks are driven from the host, so `tickMs` below 50 runs timers faster than in game (CPU-bound
-work does not speed up). `--monitor` attaches a 39x12 monitor on `top`. The tests run the
+work does not speed up). `--monitor` attaches a 39x12 monitor on `top`. With `ready: "text"`, event
+times count from when that text first shows on the screen or monitor, so a program still loading
+misses none; `until: "text"` ends the run (`ending: "done"`) once its text shows. The tests run the
 scorecard, events and monitor fixtures this way when a JDK is installed.
 
 What it caught that wasmoon and bare Cobalt could not:
@@ -108,8 +121,11 @@ What it caught that wasmoon and bare Cobalt could not:
   as `effect/ui` components and element builders are) is VM-wide, so it applies to every program
   on the computer, not just this one.
 - A CC event nothing listens for is dropped, as in JS. A program that is still starting misses
-  events, so tests on the headless computer schedule theirs a few seconds of game time in: at
-  `tickMs: 5`, 1 s of game time is 100 ms, less than a loaded machine needs to start effect.
+  events, so tests on the headless computer either schedule theirs a few seconds of game time in
+  (at `tickMs: 5`, 1 s of game time is 100 ms) or, more reliably, start them with `ready`.
+- A Lua table can't hold `nil`: an array of `undefined` (`[undefined]`, `Array.of(undefined)`) is
+  empty. `effect`'s own case (`Stream.tick`) is patched; a program's `Stream<void>` built from such
+  arrays emits nothing.
 - `effect/ui` is compiled in (its host-neutral modules, with `#ui/dev` and `#ui/hot` mapped to
   their production builds). Array and string methods called on `any`-typed values go through a
   runtime check (`__P.anyCall`), since TSTL can't tell an array from an object there.

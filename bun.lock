@@ -54,6 +54,24 @@
         "alchemy": "catalog:",
       },
     },
+    "examples/dashboard": {
+      "name": "@cc-effect/example-dashboard",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "@cc-effect/ui": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/cli": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+      },
+    },
     "examples/hello": {
       "name": "@cc-effect/example-hello",
       "version": "0.0.0",
@@ -176,6 +194,26 @@
         "typescript-to-lua": "^1.37.0",
       },
     },
+    "packages/ui": {
+      "name": "@cc-effect/ui",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
+      },
+    },
     "spikes/effect-on-cobalt": {
       "name": "@cc-effect/spike-effect-on-cobalt",
       "version": "0.0.0",
@@ -233,6 +271,8 @@
 
     "@cc-effect/cli": ["@cc-effect/cli@workspace:apps/cli"],
 
+    "@cc-effect/example-dashboard": ["@cc-effect/example-dashboard@workspace:examples/dashboard"],
+
     "@cc-effect/example-hello": ["@cc-effect/example-hello@workspace:examples/hello"],
 
     "@cc-effect/protocol": ["@cc-effect/protocol@workspace:packages/protocol"],
@@ -248,6 +288,8 @@
     "@cc-effect/tsconfig": ["@cc-effect/tsconfig@workspace:packages/tsconfig"],
 
     "@cc-effect/tstl-plugin": ["@cc-effect/tstl-plugin@workspace:packages/tstl-plugin"],
+
+    "@cc-effect/ui": ["@cc-effect/ui@workspace:packages/ui"],
 
     "@cloudflare/oxlint-config": ["@cloudflare/oxlint-config@0.2.0", "", { "dependencies": { "@nkzw/oxlint-config": "4.1.0" }, "peerDependencies": { "oxlint": "^1.94.0", "tsrs": ">=7.1.0-beta.tsrs2", "vite-plus": ">=1.7.0" }, "optionalPeers": ["oxlint", "tsrs", "vite-plus"] }, "sha512-HENc8yIzCuIPvUyQbX47UKv2kgA26iZt1XRsrlQXayJG6cWmBNlnHXfPy7oNCghqWpTBcbFRdGwsHd1Ahe3zhw=="],
 
@@ -833,6 +875,8 @@
 
     "@cc-effect/cc/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
+    "@cc-effect/example-dashboard/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
     "@cc-effect/example-hello/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/spike-effect-on-cobalt/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
@@ -842,6 +886,8 @@
     "@cc-effect/toolchain/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/toolchain/typescript-to-lua": ["typescript-to-lua@1.37.5", "", { "dependencies": { "@typescript-to-lua/language-extensions": "1.19.0", "enhanced-resolve": "5.8.2", "picomatch": "^2.3.1", "resolve": "^1.15.1", "source-map": "^0.7.3" }, "peerDependencies": { "typescript": "6.0.2" }, "bin": { "tstl": "dist/tstl.js" } }, "sha512-7Ec9cgreArR/h6aszCgJ3z67e//o6OAQCL86XSoWsTZgDXhUdV7nrk51v1AzRC+yMH5Im944G9NrlzkQlxG4FQ=="],
+
+    "@cc-effect/ui/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
