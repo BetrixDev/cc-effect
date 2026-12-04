@@ -21,8 +21,9 @@ them.
    CC's 1 MB disk.
 4. **Running on CC.** Done: the tests run programs on a headless CC: Tweaked computer (CC's own core
    library, BIOS, ROM and shell on Cobalt), including `agent.lua` receiving a program over its
-   websocket and forwarding `Effect.log`. Not done: a Minecraft world, and the dev loop against the
-   relay.
+   websocket and forwarding `Effect.log`, and the full dev loop through the deployed relay
+   (`cc-effect dev` → relay → headless computer running the `wget run` command). Not done: a
+   Minecraft world.
 5. **Retire `@cc-effect/runtime`.** Done.
 6. **Fidelity.**
    - Choose a string model: bytes or UTF-16.

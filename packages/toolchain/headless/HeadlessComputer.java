@@ -29,11 +29,12 @@ import java.util.List;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor] [--http]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor] [--http [game]]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
  * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --http} enables the HTTP and
- * websocket APIs, allowed to reach the local network.
+ * websocket APIs, allowed to reach the local network; {@code --http game} uses the game's default
+ * rules instead (public addresses only).
  *
  * <p>Prints the screen as it was just before shutdown (and the monitor's), the computer's
  * {@code trace.txt} if the program wrote one, then {@code [headless] <how it ended> after <ms>}.
@@ -102,7 +103,7 @@ public final class HeadlessComputer {
 
         var builder = ComputerContext.builder(global).computerThreads(1);
         var context = options.containsKey("http")
-            ? builder.http(new NettyHttp(NettyHttp.LOCAL_NETWORK_CONFIG)).build()
+            ? builder.http(new NettyHttp(options.get("http").equals("game") ? NettyHttp.DEFAULT_CONFIG : NettyHttp.LOCAL_NETWORK_CONFIG)).build()
             : builder.disableHttp().build();
         var terminal = new Terminal(51, 19, true);
         var computer = new Computer(context, environment, terminal, 0);

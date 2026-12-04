@@ -44,6 +44,10 @@ the next run it checks the session with `GET /sessions/:id` and reuses it, so co
 `wget` command once reconnect by themselves. `--new-session` starts over; computers then need the new
 `wget` command. A different `--relay` also starts a new session.
 
+The relay keeps one dev connection per session. A second `cc-effect dev` on the same session takes
+it over, and the first stops with `another cc-effect dev took over session ...` instead of
+reconnecting (which would take it back, over and over).
+
 ## Seeing failures
 
 - `Effect.log` from `@cc-effect/cc`'s logger reaches the CLI as `Log` messages: the agent gives the

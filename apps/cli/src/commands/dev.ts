@@ -121,23 +121,20 @@ const runSession = Effect.fn("runSession")(function* (
 
   yield* Effect.forever(Queue.take(channel.inbound).pipe(Effect.flatMap(handle))).pipe(Effect.forkScoped);
 
-  yield* bundler
-    .watch(root)
-    .pipe(
-      Stream.runForEach((bundle) =>
-        Ref.getAndSet(latest, Option.some(bundle)).pipe(
-          Effect.flatMap((previous) =>
-            Option.exists(previous, (old) => old.hash === bundle.hash)
-              ? Console.log("build unchanged")
-              : Console.log(`built ${bundle.hash}, pushing`).pipe(
-                  Effect.andThen(push(bundle, Option.none())),
-                ),
-          ),
+  yield* bundler.watch(root).pipe(
+    Stream.runForEach((bundle) =>
+      Ref.getAndSet(latest, Option.some(bundle)).pipe(
+        Effect.flatMap((previous) =>
+          Option.exists(previous, (old) => old.hash === bundle.hash)
+            ? Console.log("build unchanged")
+            : Console.log(`built ${bundle.hash}, pushing`).pipe(Effect.andThen(push(bundle, Option.none()))),
         ),
       ),
-    );
+    ),
+    Effect.forkScoped,
+  );
 
-  return yield* Effect.never;
+  return yield* channel.takenOver;
 }, Effect.scoped);
 
 /** `cc-effect dev`: opens a relay session, then rebuilds, pushes and restarts on every change. */
@@ -156,6 +153,7 @@ export const dev = Command.make(
     ),
     newSession: Flag.Boolean("new-session").pipe(
       Flag.withDescription("Ignore the saved session; computers must run the new wget command."),
+      Flag.withDefault(false),
     ),
     entry: Flag.String("entry").pipe(
       Flag.withDescription("File name of the program on the computer, under /app."),
@@ -176,7 +174,9 @@ export const dev = Command.make(
 
       yield* Console.log(`To add a computer, run on it:\n\n  wget run ${session.installUrl}\n`);
 
-      return yield* runSession(session, root, entry);
+      return yield* runSession(session, root, entry).pipe(
+        Effect.catchTag("SessionTakenOver", (error) => Console.error(error.message)),
+      );
     },
     Effect.provide(Layer.mergeAll(RelayClient.layer, Bundler.layer)),
   ),

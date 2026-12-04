@@ -20,9 +20,16 @@ const JARS: ReadonlyArray<string> = [
   `${CENTRAL}/org/slf4j/slf4j-nop/2.0.9/slf4j-nop-2.0.9.jar`,
   `${CENTRAL}/org/jetbrains/kotlin/kotlin-stdlib/2.1.0/kotlin-stdlib-2.1.0.jar`,
   `${CENTRAL}/com/jcraft/jzlib/1.1.3/jzlib-1.1.3.jar`,
-  ...["buffer", "common", "transport", "handler", "codec", "codec-http", "resolver"].map(
-    (n) => `${CENTRAL}/io/netty/netty-${n}/4.1.97.Final/netty-${n}-4.1.97.Final.jar`,
-  ),
+  ...[
+    "buffer",
+    "common",
+    "transport",
+    "transport-native-unix-common",
+    "handler",
+    "codec",
+    "codec-http",
+    "resolver",
+  ].map((n) => `${CENTRAL}/io/netty/netty-${n}/4.1.97.Final/netty-${n}-4.1.97.Final.jar`),
 ];
 
 const runner = join(import.meta.dirname, "..", "headless", "HeadlessComputer.java");
@@ -113,7 +120,8 @@ const eventLine = ({ at, event: [name, ...params] }: ScheduledEvent) =>
  * Runs a built program on a real CC: Tweaked computer, headless: CC's core library, BIOS, ROM and
  * shell on Cobalt, with its yield timeout and 1 MB disk. Needs a JDK; `prepareCraftOS` downloads
  * the rest. Events are queued at the given ms of game time; `tickMs` below 50 runs game time faster
- * than real time; `http` enables CC's HTTP and websocket APIs for the local network. The computer
+ * than real time; `http` enables CC's HTTP and websocket APIs for the local network
+ * (`"game"`: the game's default rules, public addresses only). The computer
  * shuts down when the program returns, or after `seconds`.
  */
 export const runOnCraftOS = async (
@@ -121,7 +129,7 @@ export const runOnCraftOS = async (
   options: {
     readonly events?: ReadonlyArray<ScheduledEvent> | undefined;
     readonly monitor?: boolean | undefined;
-    readonly http?: boolean | undefined;
+    readonly http?: boolean | "game" | undefined;
     readonly seconds?: number | undefined;
     readonly tickMs?: number | undefined;
     readonly dir?: string | undefined;
@@ -156,6 +164,7 @@ export const runOnCraftOS = async (
       String(options.tickMs ?? 50),
       ...(options.monitor === true ? ["--monitor"] : []),
       ...(options.http === true ? ["--http"] : []),
+      ...(options.http === "game" ? ["--http", "game"] : []),
     ];
 
     const { stdout } = await run("java", args, { maxBuffer: 16 * 1024 * 1024 });
