@@ -1,0 +1,11 @@
+{
+  "name": "@cc-effect/agent-fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Programs the agent's tests build and run on a headless computer. Not a workspace: dependencies resolve from the agent package.",
+  "type": "module",
+  "dependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -78,10 +78,18 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "@cc-effect/toolchain": "workspace:*",
         "@cc-effect/tsconfig": "workspace:*",
         "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
         "@types/bun": "catalog:",
+        "@types/ws": "^8.18.0",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
         "vitest": "catalog:",
+        "ws": "^8.18.0",
       },
     },
     "packages/cc": {

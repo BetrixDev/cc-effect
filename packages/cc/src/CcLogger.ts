@@ -18,6 +18,21 @@ const levelColour: Readonly<Record<LogLevel.LogLevel, Term.ColourName>> = {
   None: "white",
 };
 
+type AgentLevel = "debug" | "info" | "warn" | "error";
+
+const agentLevel: Readonly<Record<LogLevel.LogLevel, AgentLevel>> = {
+  All: "info",
+  Fatal: "error",
+  Error: "error",
+  Warn: "warn",
+  Info: "info",
+  Debug: "debug",
+  Trace: "debug",
+  None: "info",
+};
+
+declare const __ccEffectLog: ((this: void, level: AgentLevel, text: string) => void) | undefined;
+
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
 
 const formatPart = (part: unknown) => (typeof part === "string" ? part : Formatter.format(part));
@@ -51,14 +66,20 @@ export const make = (redirect: ITerminal) =>
       printUnsafe(redirect, text);
     }
 
+    const pretty = hasCause ? Cause.pretty(cause) : "";
+
     if (hasCause) {
       if (colour) {
         redirect.setTextColour(colours.red);
       }
 
-      printUnsafe(redirect, Cause.pretty(cause));
+      printUnsafe(redirect, pretty);
 
       redirect.setTextColour(previous);
+    }
+
+    if (__ccEffectLog !== undefined) {
+      __ccEffectLog(agentLevel[logLevel], [text, pretty].filter((part) => part !== "").join("\n"));
     }
   });
 

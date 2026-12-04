@@ -117,6 +117,8 @@ local function makeEnv()
     log("error", table.concat(parts, " "))
     return printError(...)
   end
+  -- @cc-effect/cc's logger draws on the terminal and calls this, so Effect.log reaches the CLI too.
+  env.__ccEffectLog = function(level, text) log(level, text) end
   env.shell = shell
   return env
 end

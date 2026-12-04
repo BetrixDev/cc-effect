@@ -1,0 +1,11 @@
+{
+  "extends": "@cc-effect/tsconfig/lua.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["."]
+}

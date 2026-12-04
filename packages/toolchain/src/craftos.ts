@@ -113,13 +113,15 @@ const eventLine = ({ at, event: [name, ...params] }: ScheduledEvent) =>
  * Runs a built program on a real CC: Tweaked computer, headless: CC's core library, BIOS, ROM and
  * shell on Cobalt, with its yield timeout and 1 MB disk. Needs a JDK; `prepareCraftOS` downloads
  * the rest. Events are queued at the given ms of game time; `tickMs` below 50 runs game time faster
- * than real time. The computer shuts down when the program returns, or after `seconds`.
+ * than real time; `http` enables CC's HTTP and websocket APIs for the local network. The computer
+ * shuts down when the program returns, or after `seconds`.
  */
 export const runOnCraftOS = async (
   code: string,
   options: {
     readonly events?: ReadonlyArray<ScheduledEvent> | undefined;
     readonly monitor?: boolean | undefined;
+    readonly http?: boolean | undefined;
     readonly seconds?: number | undefined;
     readonly tickMs?: number | undefined;
     readonly dir?: string | undefined;
@@ -153,6 +155,7 @@ export const runOnCraftOS = async (
       "--tick-ms",
       String(options.tickMs ?? 50),
       ...(options.monitor === true ? ["--monitor"] : []),
+      ...(options.http === true ? ["--http"] : []),
     ];
 
     const { stdout } = await run("java", args, { maxBuffer: 16 * 1024 * 1024 });

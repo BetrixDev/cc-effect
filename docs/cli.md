@@ -46,6 +46,8 @@ the next run it checks the session with `GET /sessions/:id` and reuses it, so co
 
 ## Seeing failures
 
+- `Effect.log` from `@cc-effect/cc`'s logger reaches the CLI as `Log` messages: the agent gives the
+  program a `__ccEffectLog(level, text)` global, and the logger calls it as well as drawing the line.
 - On the computer, the agent prints `[cc-effect] ...` status lines while no program is running:
   connecting, connected, connection failures with CC's error message, received files, crashes and exits.
 - In the CLI, `relay rejected a frame from ...` means the relay dropped a message that did not match the

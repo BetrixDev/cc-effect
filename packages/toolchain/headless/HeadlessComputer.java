@@ -4,6 +4,7 @@ import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.core.ComputerContext;
 import dan200.computercraft.core.apis.TermMethods;
+import dan200.computercraft.core.apis.http.NettyHttp;
 import dan200.computercraft.core.computer.Computer;
 import dan200.computercraft.core.computer.ComputerEnvironment;
 import dan200.computercraft.core.computer.ComputerSide;
@@ -28,10 +29,11 @@ import java.util.List;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor] [--http]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
- * {@code --monitor} attaches an advanced 39x12 monitor on top.
+ * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --http} enables the HTTP and
+ * websocket APIs, allowed to reach the local network.
  *
  * <p>Prints the screen as it was just before shutdown (and the monitor's), the computer's
  * {@code trace.txt} if the program wrote one, then {@code [headless] <how it ended> after <ms>}.
@@ -98,7 +100,10 @@ public final class HeadlessComputer {
             @Override public WritableMount createRootMount() { return new WritableFileMount(root.toFile(), 1_000_000); }
         };
 
-        var context = ComputerContext.builder(global).computerThreads(1).disableHttp().build();
+        var builder = ComputerContext.builder(global).computerThreads(1);
+        var context = options.containsKey("http")
+            ? builder.http(new NettyHttp(NettyHttp.LOCAL_NETWORK_CONFIG)).build()
+            : builder.disableHttp().build();
         var terminal = new Terminal(51, 19, true);
         var computer = new Computer(context, environment, terminal, 0);
         var monitor = options.containsKey("monitor") ? new Monitor() : null;
