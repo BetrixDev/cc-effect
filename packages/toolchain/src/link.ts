@@ -20,13 +20,17 @@ local function require(name)
   __required[name] = m
   return m
 end
-function __lazy(name, body)
+function __lazy(name, body, eager)
   __preload[name] = function()
     local function get() local m = __loaded[name]; if m == nil then m = body(); __loaded[name] = m end; return m end
-    return setmetatable({}, { __index = function(_, k) return get()[k] end, __newindex = function(_, k, v) get()[k] = v end, __pairs = function() return next, get(), nil end })
+    local proxy = setmetatable({}, { __index = function(_, k) return get()[k] end, __newindex = function(_, k, v) get()[k] = v end, __pairs = function() return next, get(), nil end })
+    if eager then __required[name] = proxy; get() end
+    return proxy
   end
 end
 `;
+
+const REGISTERS = /^(?!__P\b|____exports\b)[A-Za-z_]\w*[:.]\w+\(/mu;
 
 const PUBLISH_LUALIB =
   'do local l = require("lualib_bundle"); for k, v in pairs(l) do if type(k) == "string" and k:find("^__TS__") then _G[k] = v end end end\n';
@@ -86,7 +90,9 @@ const prepare = (module: string, source: string, resolveModule: (name: string) =
  * modules in its own table, not the loader's `package`, so running it again (as the dev agent does
  * on every push) starts from fresh modules. Modules run lazily:
  * `require` returns a proxy and a module's body runs on first field access, so the parts of a
- * library the program never touches cost load time but no execution. The event loop runs after the
+ * library the program never touches cost load time but no execution. A module whose top level
+ * calls into another module (a registration, like `effect/ui`'s `subscriptions.load(sync)`) runs
+ * when it is required, as an import would. The event loop runs after the
  * entry module.
  */
 export const link = (options: {
@@ -143,7 +149,7 @@ export const link = (options: {
     parts.push(
       module === LUALIB
         ? `__preload[${JSON.stringify(module)}] = ${body(module)}\n`
-        : `__lazy(${JSON.stringify(module)}, ${body(module)})\n`,
+        : `__lazy(${JSON.stringify(module)}, ${body(module)}${REGISTERS.test(linked.get(module) ?? "") ? ", true" : ""})\n`,
     );
   }
 

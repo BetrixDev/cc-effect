@@ -103,6 +103,20 @@ describe("link", () => {
     expect(code).not.toContain("package.");
   });
 
+  it("runs a module that registers itself with another when it is required", () => {
+    const registering = new Map([
+      ["main", 'local a = require("effect/Effect")\nlocal r = require("effect/Registers")\nprint(a)'],
+      ["effect.Effect", "return {}"],
+      ["effect.Registers", 'local registry = require("effect.internal")\nregistry:load(1)\nreturn {}'],
+      ["effect.internal", "return {}"],
+    ]);
+
+    const { code } = link({ entry: "main", load: (m) => registering.get(m), resolve, runtime });
+
+    expect(code.match(/end,true\)/gu)).toHaveLength(1);
+    expect(code.indexOf("end,true)")).toBeGreaterThan(code.indexOf('__lazy("effect.Registers"'));
+  });
+
   it("reports a require nothing provides", () => {
     expect(() => link({ entry: "main", load: loadMissing, resolve, runtime })).toThrow(UnresolvedModule);
   });
