@@ -26,6 +26,7 @@ export default defineConfig({
     "no-console": "error",
     "effecttsgo/unstable-api-usage": "off",
     "import/no-namespace": "off",
+    "landmines/no-explicit-return-types": "off",
   },
   overrides: [
     {
