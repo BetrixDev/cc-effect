@@ -52,6 +52,9 @@ const selfImportTarget = (root: string, file: string, subpath: string | undefine
  * - `IArguments` becomes `ReadonlyArray<any>`, so TSTL indexes `arguments` as a 1-based array.
  * - Imports of the package by its own name (`"effect/Cause"`) point at the source copy.
  * - Its subpath imports (`"#ui/dev"`, `"#ui/hot"`) point at their production modules.
+ * - `MutableList` no longer clears a taken slot (`array[offset] = undefined`): in Lua that leaves a
+ *   hole, `#array` shrinks, and the next append overwrites a slot behind the read offset, so a
+ *   Queue loses every message after its first waiting take. The bucket is released when emptied.
  * - In modules with more than 90 private top-level bindings, those get `export`, so TSTL emits
  *   them as fields instead of locals (Lua allows 200 locals per function; TSTL decides from symbols).
  */
@@ -65,7 +68,8 @@ export const prepareSource = (text: string, file: string, root: string) => {
     .replaceAll(
       /from "(#ui\/(?:dev|hot))"/gu,
       (_match, name: string) => `from "${selfImportTarget(root, file, SUBPATH_IMPORTS.get(name))}"`,
-    );
+    )
+    .replaceAll(/if \((\w+(?:\.\w+)?)\.mutable\) \1\.array\[\1\.offset\] = undefined as any/gu, "");
 
   const sf = ts.createSourceFile(file, out, ts.ScriptTarget.ESNext, true);
   const privates = sf.statements.filter(isPrivateBinding);
