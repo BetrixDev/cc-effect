@@ -174,4 +174,34 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
 
     traced("concurrent sizes").toBe("10");
   });
+
+  it("receives modem messages on refcounted channels, and rejects bad channels", async () => {
+    const run = await runFixture("peripherals/modem", { peripherals: true, ready: "modem ready", seconds: 20 });
+
+    const traced = traceOf(run);
+
+    traced("isWireless").toBe("ok true");
+
+    traced("open while listening").toBe("ok true");
+
+    traced("second").toBe('5/7:{hello="world",}@0');
+
+    traced("open with one stream left").toBe("ok true");
+
+    traced("first").toBe('5/7:{hello="world",}@0 5/5:42@0');
+
+    traced("open after both").toBe("ok false");
+
+    traced("messages(70000)").toBe("error ModemChannelError");
+
+    traced("transmit(-1)").toBe("error ModemChannelError");
+
+    traced("129 channels").toBe("error ModemChannelError");
+
+    traced("open after 129").toBe("ok false");
+
+    traced("find(WiredModem)").toBe("error PeripheralNotFound");
+
+    traced("wrap(WiredModem, right)").toBe("error PeripheralTypeMismatch");
+  });
 });
