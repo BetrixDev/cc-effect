@@ -94,11 +94,10 @@ rows that changed. A component that fails to start shows its failure instead.
 | `Style`     | The style types                                                            |
 
 The tests cover layout and painting as unit tests, and run components on the headless CC computer:
-a panel on a monitor driven by touches, and a clock driven by a subscription.
+a panel on a monitor driven by touches, and a clock driven by a subscription. `examples/dashboard` also runs in a Minecraft world.
 
 ## Not yet
 
-- Tried only on the headless computer; not yet in a world.
 - No keyboard input, focus, scrolling or text input; `press` is the only event.
 - One terminal per `run`; no mirroring onto several monitors.
 - Every render lays out and paints the whole tree; only the blit is incremental.

@@ -13,8 +13,13 @@ class Network extends Peripheral.Service<Network>()("Network", Modem) {}
 const stacks = Effect.gen(function* () {
   const inventories = yield* Peripheral.findAll(Inventory);
   const lists = yield* Effect.forEach(inventories, (inventory) => inventory.list);
+  const all = lists.flat();
 
-  return lists.flat();
+  yield* Effect.log(
+    `scanned ${inventories.length} inventories (${inventories.map((inventory) => inventory.name).join(", ")}): ${all.length} stacks`,
+  );
+
+  return all;
 }).pipe(Effect.orDie);
 
 const StorageHandlers = StorageRpcs.toLayer(
@@ -46,16 +51,15 @@ const Server = RpcServer.layer(StorageRpcs).pipe(
 const client = Effect.gen(function* () {
   const storage = yield* RpcClient.make(StorageRpcs);
 
-  const logs = yield* storage.Count({ item: "minecraft:oak_log" });
+  const count = (item: string) =>
+    storage.Count({ item: `minecraft:${item}` }).pipe(
+      Effect.map((count) => `${count}`),
+      Effect.catchTag("ItemNotFound", (error) => Effect.succeed(`ItemNotFound(${error.item})`)),
+      Effect.flatMap((result) => Effect.log(`Count ${item} = ${result}`)),
+    );
 
-  yield* Effect.log(`Count oak_log = ${logs}`);
-
-  const dirt = yield* storage.Count({ item: "minecraft:dirt" }).pipe(
-    Effect.map((count) => `${count}`),
-    Effect.catchTag("ItemNotFound", (error) => Effect.succeed(`ItemNotFound(${error.item})`)),
-  );
-
-  yield* Effect.log(`Count dirt = ${dirt}`);
+  yield* count("oak_log");
+  yield* count("dirt");
 
   yield* storage.List().pipe(Stream.runForEach((stack) => Effect.log(`List ${stack.name} x${stack.count}`)));
 
@@ -71,11 +75,13 @@ const client = Effect.gen(function* () {
 
 const role = settings.get("modem-rpc.role") as unknown;
 
-const program =
+const program = Effect.andThen(
+  Effect.log(`role: ${role === "server" || role === "client" ? role : "server and client (modem-rpc.role not set)"}`),
   role === "server"
     ? Effect.andThen(Effect.log(`serving storage on channel ${CHANNEL}`), Layer.launch(Server))
     : role === "client"
       ? client
-      : client.pipe(Effect.provide(Server));
+      : client.pipe(Effect.provide(Server)),
+);
 
 CcRuntime.runMain(program, { layer: Network.layer() });

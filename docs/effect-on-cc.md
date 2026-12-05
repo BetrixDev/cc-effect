@@ -41,4 +41,4 @@ them.
    drawing, clicks and touches as `press`, and subscriptions. `examples/dashboard` runs it under
    `cc-effect dev`. Getting there fixed three toolchain bugs that any program could hit: Queues lost
    messages (so `Stream.merge` broke), `Stream.tick` never emitted, and modules that register
-   themselves on import (`effect/ui/Subscription`) never ran. Next: try the dashboard in a world.
+   themselves on import (`effect/ui/Subscription`) never ran. `examples/dashboard` also runs in a Minecraft world.
