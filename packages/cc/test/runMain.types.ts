@@ -32,5 +32,5 @@ const termOnlyProgram = Effect.gen(function* () {
 export const termOnly = () => CcRuntime.runMain(termOnlyProgram);
 
 // @ts-expect-error Greeting is not provided
-export const missing = () => CcRuntime.runMain(greet); // oxlint-disable-line effecttsgo/missing-effect-context
+export const missing = () => CcRuntime.runMain(greet);
 

@@ -51,10 +51,6 @@ const rootOf = (node: Lua.Expression) => {
 
 const STAR_LOCAL = "____export";
 
-/**
- * The module an `export * from "m"` re-exports, as TSTL emits it: a `do` block requiring `m` into
- * `____export`, then copying its fields into `____exports`.
- */
 const reexportedModule = (statement: Lua.Statement) => {
   if (statement.type !== "DoStatement" || statement.body.length !== 2) {
     return undefined;

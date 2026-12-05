@@ -109,7 +109,7 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
   });
 
   it("finds, wraps and serves peripherals by kind, and maps a detach to PeripheralDetached", async () => {
-    const run = await runFixture("peripheral-core", {
+    const run = await runFixture("peripherals/core", {
       peripherals: true,
       ready: "core ready",
       detach: [{ side: "left", at: 1500 }],
@@ -141,5 +141,37 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
     traced("after detach, find(inventory)").toBe("error PeripheralNotFound");
 
     expect(run.monitor?.[0]).toMatch(/^from the Screen/u);
+  });
+
+  it("lists, inspects and moves items in an inventory", async () => {
+    const run = await runFixture("peripherals/inventory", { peripherals: true, ready: "inventory ready", seconds: 20 });
+
+    const traced = traceOf(run);
+
+    traced("size").toBe("ok 27");
+
+    traced("list").toBe("ok 1=minecraft:cobblestonex64,5=minecraft:diamond_pickaxex1,6=minecraft:oak_logx12");
+
+    traced("item(5)").toBe("ok diamond pickaxe max=1 damage=10");
+
+    traced("item(6).tags").toBe("ok minecraft:logs");
+
+    traced("item(2)").toBe("ok none");
+
+    traced("item(99)").toBe("error PeripheralCallError");
+
+    traced("itemLimit(1)").toBe("ok 64");
+
+    traced("push").toBe("ok 10");
+
+    traced("pull").toBe("ok 4");
+
+    traced("push to nowhere").toBe("error PeripheralCallError");
+
+    traced("list after").toBe(
+      "ok 1=minecraft:cobblestonex58,2=minecraft:cobblestonex6,5=minecraft:diamond_pickaxex1,6=minecraft:oak_logx12",
+    );
+
+    traced("concurrent sizes").toBe("10");
   });
 });

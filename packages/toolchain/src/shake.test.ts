@@ -85,6 +85,7 @@ describe("shake", () => {
 
     expect(shaken({ main: source }).get("main")).toBe(source);
   });
+
   it("follows a field through `export * from` re-exports, keeping only what is used", () => {
     const result = shaken({
       main: 'local ____M = require("barrel")\nprint(____M.used)',
