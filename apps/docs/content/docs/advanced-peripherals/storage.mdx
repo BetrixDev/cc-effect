@@ -1,0 +1,96 @@
+---
+title: Storage bridges
+description: Read, move and autocraft items, fluids and chemicals in AE2 and Refined Storage networks.
+---
+
+An ME Bridge connects a computer to an Applied Energistics 2 network; an RS Bridge to a Refined Storage 2 network. Both handles share one API, split by resource: `items`, `fluids` and `chemicals`.
+
+```ts
+import { MeBridge } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const me = yield* Peripheral.find(MeBridge);
+
+  const ingots = yield* me.items.list("#c:ingots");
+
+  for (const stack of ingots) {
+    yield* Effect.log(`${stack.displayName}: ${stack.count}`);
+  }
+
+  const job = yield* me.items.craft({ name: "minecraft:piston", count: 16 });
+  const done = yield* job.await();
+
+  yield* Effect.log(`crafted ${done.progress} of ${done.totalItems}`);
+});
+
+CcRuntime.runMain(program);
+```
+
+## Resources
+
+`bridge.items`, `bridge.fluids` and `bridge.chemicals` each have:
+
+| Call                     | Gives                                                                 |
+| ------------------------ | --------------------------------------------------------------------- |
+| `get(filter)`            | `Option` of the matching stack, with its total count                  |
+| `list(filter?)`          | Every stack, or every matching one                                    |
+| `import(filter, from)`   | Moves into storage from `from`: how many moved                        |
+| `export(filter, to)`     | Moves out of storage to `to`: how many moved                          |
+| `storage`                | `{ total, used, available }`                                          |
+| `externalStorage`        | The same, for storage buses and external storage                      |
+| `isCraftable(filter)`    | Whether there is a pattern for it                                     |
+| `isCrafting(filter)`     | Whether a crafting task is making it                                  |
+| `cancelCrafting(filter)` | Cancels the tasks making it: how many                                 |
+| `craftable(filter?)`     | Every stack there is a pattern for                                    |
+| `craft(filter, options?)`| Starts a craft: a `CraftingJob`                                       |
+
+`from` and `to` are a side of the bridge (`"up"`, `"north"`, ...), a peripheral name on the network, or a handle from `Peripheral.wrap`. Without a `count`, moves and crafts take 64 items or 1000 mB.
+
+Chemicals need Applied Mekanistics (ME) or Refined Storage: Mekanism Integration (RS). The ME Bridge can't craft chemicals, so `me.chemicals` has no `craft` or `craftable`: calling them doesn't compile.
+
+## The bridge
+
+| Call             | Gives                                                                        |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `isConnected`    | Whether the bridge is on a running network; most calls fail with `NOT_CONNECTED` if not |
+| `isOnline`       | Whether the network has power                                                |
+| `energy`         | `{ stored, capacity, usage }` in AE (ME) or FE (RS)                          |
+| `patterns`       | Every autocrafting pattern                                                   |
+| `pattern(filter)`| `Option` of the first pattern taking `input` or making `output`              |
+| `craftingTasks`  | The crafting tasks running                                                   |
+| `craftingJob(id)`| `Option` of a job this bridge started                                        |
+| `craftingEvents` | A `Stream` of crafting status events                                         |
+
+The ME Bridge adds `cells`, `drives`, `craftingCpus` and `energyInput`, and its crafts take `{ cpu }` to pick a crafting CPU by name. The RS Bridge adds `disks` and `drives`.
+
+## Crafting jobs
+
+`craft` starts a job and gives a `CraftingJob`:
+
+```ts
+interface CraftingJob {
+  readonly id: number;
+  readonly status: Effect<CraftingStatus>; // one look at its state
+  readonly requested: Effect<Option<Stack>>;
+  readonly missing: Effect<ReadonlyArray<Stack>>;
+  readonly used: Effect<ReadonlyArray<Stack>>;
+  readonly emitted: Effect<ReadonlyArray<Stack>>;
+  readonly output: Effect<Option<Stack>>;
+  readonly cancel: Effect<boolean>;
+  readonly await: (options?: { poll?: Duration.Input }) => Effect<CraftingStatus, CraftingFailed>;
+}
+```
+
+`await` waits until the job is done. It fails with `CraftingFailed` if the calculation fails, crafting fails, or the job is canceled; `reason` says which (`MISSING_ITEMS`, `NOT_CRAFTABLE`, `JOB_CANCELED`, ...) and `missing` lists what was short:
+
+```ts
+yield* job.await().pipe(
+  Effect.catchTag("CraftingFailed", (error) =>
+    Effect.log(`${error.reason}: ${error.missing.map((stack) => stack.name).join(", ")}`),
+  ),
+);
+```
+
+It follows the bridge's crafting events, and looks at the job every `poll` (2 seconds by default) in case an event was missed. The events are global: with two bridges of a kind attached, each arrives twice; `await` only looks at its own job's.

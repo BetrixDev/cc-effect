@@ -4,6 +4,7 @@ import dan200.computercraft.api.lua.IArguments;
 import dan200.computercraft.api.lua.LuaException;
 import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.api.lua.LuaTable;
+import dan200.computercraft.api.lua.MethodResult;
 import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.core.ComputerContext;
@@ -22,6 +23,7 @@ import dan200.computercraft.core.terminal.Terminal;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,14 +42,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor | --peripherals [more]] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor | --peripherals [more|ap]] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
  * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --peripherals} attaches it plus
  * fakes on the other sides: a chest (left), a loopback modem (right), a speaker (back), a redstone
  * relay (bottom) and a disk drive (front); {@code --peripherals more} attaches a printer (left), a
  * command block (right), a neighbouring computer (back), a fluid tank (bottom) and an energy cell
- * (front) instead. {@code --detach} removes the peripheral on a side at that
+ * (front) instead; {@code --peripherals ap} attaches Advanced Peripherals fakes: a chat box (left), a player
+ * detector (right), an environment detector (back), a geo scanner (bottom) and an ME bridge (front). {@code --detach} removes the peripheral on a side at that
  * many ms of game time (counted like events). Main-thread methods run on a main thread ticked with
  * the game, as in Minecraft. {@code --http} enables the HTTP and
  * websocket APIs, allowed to reach the local network; {@code --http game} uses the game's default
@@ -519,9 +522,379 @@ public final class HeadlessComputer {
         @LuaFunction(mainThread = true) public int getEnergyCapacity() { return 10_000; }
     }
 
+    /**
+     * Advanced Peripherals' Chat Box ({@code chat_box}). Each send prints {@code [chat_box] <method>
+     * <args joined by |>} (UTF-8 decoded when the last argument asks for it), and starts a 1 s
+     * cooldown, like AP's {@code chatMessage} operation. {@code Steve} is the only player.
+     */
+    public static final class ChatBox extends Fake {
+        private long now;
+        private long readyAt;
+
+        @Override public String getType() { return "chat_box"; }
+        @Override synchronized void tick(long gameMs) { now = gameMs; }
+
+        private synchronized MethodResult send(String method, IArguments args, int playerIndex, int utf8Index) throws LuaException {
+            if (now < readyAt) return MethodResult.of(null, "chatMessage is on cooldown");
+            if (playerIndex >= 0 && !args.getString(playerIndex).equals("Steve")) return MethodResult.of(null, "incorrect player name/uuid");
+            readyAt = now + 1000;
+            var utf8 = utf8Index >= 0 && args.optBoolean(utf8Index, false);
+            var parts = new ArrayList<String>();
+            for (var i = 0; i < args.count(); i++) {
+                var value = args.get(i);
+                parts.add(utf8 && value instanceof String text
+                    ? new String(text.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8)
+                    : String.valueOf(value));
+            }
+            System.out.println("[chat_box] " + method + " " + String.join("|", parts));
+            return MethodResult.of(true);
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult sendMessage(IArguments args) throws LuaException { return send("sendMessage", args, -1, 5); }
+        @LuaFunction(mainThread = true) public final MethodResult sendFormattedMessage(IArguments args) throws LuaException { return send("sendFormattedMessage", args, -1, 5); }
+        @LuaFunction(mainThread = true) public final MethodResult sendMessageToPlayer(IArguments args) throws LuaException { return send("sendMessageToPlayer", args, 1, 6); }
+        @LuaFunction(mainThread = true) public final MethodResult sendFormattedMessageToPlayer(IArguments args) throws LuaException { return send("sendFormattedMessageToPlayer", args, 1, -1); }
+        @LuaFunction(mainThread = true) public final MethodResult sendToastToPlayer(IArguments args) throws LuaException { return send("sendToastToPlayer", args, 2, 7); }
+        @LuaFunction(mainThread = true) public final MethodResult sendFormattedToastToPlayer(IArguments args) throws LuaException { return send("sendFormattedToastToPlayer", args, 2, 7); }
+        @LuaFunction(mainThread = true) public final synchronized long getOperationCooldown(String name) { return Math.max(0, readyAt - now); }
+    }
+
+    /**
+     * Advanced Peripherals' Player Detector ({@code player_detector}): Steve (with details) and Alex
+     * are online. Looking up anyone else throws a NullPointerException, as AP does.
+     */
+    public static final class PlayerDetector extends Fake {
+        @Override public String getType() { return "player_detector"; }
+
+        private static void known(String name) {
+            if (!name.equals("Steve") && !name.equals("Alex")) {
+                throw new NullPointerException("Cannot invoke \"net.minecraft.server.level.ServerPlayer.level()\" because \"player\" is null");
+            }
+        }
+
+        @LuaFunction(mainThread = true) public final String[] getOnlinePlayers() { return new String[] { "Steve", "Alex" }; }
+        @LuaFunction(mainThread = true) public final List<String> getPlayersInRange(int range) { return range >= 10 ? List.of("Steve", "Alex") : List.of("Steve"); }
+        @LuaFunction(mainThread = true) public final List<String> getPlayersInCubic(int x, int y, int z) { return List.of("Alex"); }
+        @LuaFunction(mainThread = true) public final boolean isPlayersInRange(int range) { return range >= 5; }
+        @LuaFunction(mainThread = true) public final boolean isPlayerInRange(int range, String username) { known(username); return username.equals("Steve"); }
+
+        @LuaFunction(value = { "getPlayerPos", "getPlayer" }, mainThread = true)
+        public final Map<String, Object> getPlayerPos(IArguments args) throws LuaException {
+            var name = args.getString(0);
+            known(name);
+            var unit = Math.pow(10, Math.min(args.optInt(1, 0), 4));
+            var info = new HashMap<String, Object>();
+            info.put("x", Math.floor(10.567 * unit) / unit);
+            info.put("y", 64.0);
+            info.put("z", Math.floor(-3.25 * unit) / unit);
+            if (name.equals("Steve")) {
+                info.put("uuid", "00000000-0000-0000-0000-000000000001");
+                info.put("name", "Steve");
+                info.put("dimension", "minecraft:overworld");
+                info.put("yaw", 90.0);
+                info.put("pitch", 0.0);
+                info.put("eyeHeight", 1.62);
+                info.put("health", 18.0);
+                info.put("maxHealth", 20.0);
+                info.put("airSupply", 300);
+                info.put("respawnDimension", "minecraft:overworld");
+                info.put("respawnAngle", 0.0);
+            }
+            return info;
+        }
+    }
+
+    /**
+     * Advanced Peripherals' Environment Detector ({@code environment_detector}): a sunny plains day.
+     * {@code scanEntities} finds a zombie, past 8 blocks fails, and has a 2 s cooldown. No Mekanism, so
+     * no radiation methods.
+     */
+    public static final class EnvironmentDetector extends Fake {
+        private long now;
+        private long readyAt;
+
+        @Override public String getType() { return "environment_detector"; }
+        @Override synchronized void tick(long gameMs) { now = gameMs; }
+
+        @LuaFunction(mainThread = true) public final String getBiome() { return "minecraft:plains"; }
+        @LuaFunction(mainThread = true) public final String getDimension() { return "minecraft:overworld"; }
+        @LuaFunction(mainThread = true) public final Set<String> listDimensions() { return Set.of("overworld"); }
+        @LuaFunction(mainThread = true) public final int getBlockLightLevel() { return 7; }
+        @LuaFunction(mainThread = true) public final int getSkyLightLevel() { return 15; }
+        @LuaFunction(mainThread = true) public final int getDayLightLevel() { return 12; }
+        @LuaFunction(mainThread = true) public final long getTime() { return 6000; }
+        @LuaFunction(mainThread = true) public final boolean isRaining() { return false; }
+        @LuaFunction(mainThread = true) public final boolean isThunder() { return false; }
+        @LuaFunction(mainThread = true) public final boolean isSunny() { return true; }
+        @LuaFunction(mainThread = true) public final boolean isSlimeChunk() { return true; }
+        @LuaFunction(mainThread = true) public final int getMoonId() { return 2; }
+        @LuaFunction(mainThread = true) public final String getMoonName() { return "Third quarter"; }
+        @LuaFunction(mainThread = true) public final MethodResult canSleepHere() { return MethodResult.of(false); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult canSleepPlayer(String name) {
+            return name.equals("Steve") ? MethodResult.of(true) : MethodResult.of(false, "player_not_online");
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult scanEntities(IArguments args) throws LuaException {
+            var radius = args.getInt(0);
+            if (now < readyAt) return MethodResult.of(null, "scanEntities is on cooldown");
+            if (radius > 8) return MethodResult.of(null, "Radius exceeds max value");
+            readyAt = now + 2000;
+            var zombie = new HashMap<String, Object>();
+            zombie.put("id", 42);
+            zombie.put("uuid", "00000000-0000-0000-0000-00000000002a");
+            zombie.put("name", "Zombie");
+            zombie.put("tags", List.of());
+            zombie.put("canFreeze", true);
+            zombie.put("isGlowing", false);
+            zombie.put("isInWall", false);
+            zombie.put("health", 20.0);
+            zombie.put("maxHealth", 20.0);
+            zombie.put("x", 2.5);
+            zombie.put("y", 0.0);
+            zombie.put("z", -1.5);
+            return MethodResult.of(List.of(zombie));
+        }
+
+        @LuaFunction public final MethodResult scanCost(int radius) { return MethodResult.of(radius * 2); }
+        @LuaFunction(mainThread = true) public final synchronized long getOperationCooldown(String name) { return Math.max(0, readyAt - now); }
+        @LuaFunction(mainThread = true) public final int getFuelLevel() { return 500; }
+        @LuaFunction(mainThread = true) public final int getMaxFuelLevel() { return 1000; }
+    }
+
+    /** Advanced Peripherals' Geo Scanner ({@code geo_scanner}): an iron ore and stone nearby. */
+    public static final class GeoScanner extends Fake {
+        @Override public String getType() { return "geo_scanner"; }
+
+        private static Map<String, Object> block(String name, int x, int y, int z, List<String> tags) {
+            return Map.of("name", name, "x", x, "y", y, "z", z, "tags", tags);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult scan(IArguments args) throws LuaException {
+            if (args.getInt(0) > 16) return MethodResult.of(null, "Radius is exceed max value");
+            return MethodResult.of(List.of(
+                block("minecraft:iron_ore", 1, -2, 0, List.of("minecraft:block/c:ores/iron", "minecraft:block/c:ores")),
+                block("minecraft:stone", 0, -1, 0, List.of())));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult chunkAnalyze() { return MethodResult.of(Map.of("minecraft:iron_ore", 12, "minecraft:coal_ore", 30)); }
+
+        @LuaFunction public final MethodResult cost(int radius) { return radius > 16 ? MethodResult.of(null, "Radius is exceed max value") : MethodResult.of(radius); }
+    }
+
+    /**
+     * An Advanced Peripherals crafting job, as AP returns it: an object with {@code @LuaFunction}
+     * methods, which CC hands to Lua as a table of functions.
+     */
+    public static final class CraftJob {
+        final long id;
+        final String item;
+        final long amount;
+        final boolean missing;
+        final long startedAt;
+        final IComputerAccess computer;
+        int stage;
+        boolean done;
+        boolean failed;
+        boolean canceled;
+        String message;
+
+        CraftJob(long id, String item, long amount, boolean missing, long startedAt, IComputerAccess computer) {
+            this.id = id;
+            this.item = item;
+            this.amount = amount;
+            this.missing = missing;
+            this.startedAt = startedAt;
+            this.computer = computer;
+        }
+
+        synchronized void tick(long gameMs) {
+            if (done || failed || canceled) return;
+            if (stage == 0 && gameMs >= startedAt + 100) { stage = 1; fire(false, "CALCULATION_STARTED"); }
+            else if (stage == 1 && gameMs >= startedAt + 200) {
+                stage = 2;
+                if (missing) { failed = true; fire(true, "MISSING_ITEMS"); }
+                else fire(false, "CRAFTING_STARTED");
+            } else if (stage == 2 && gameMs >= startedAt + 1000) { done = true; fire(false, "JOB_DONE"); }
+        }
+
+        private void fire(boolean error, String message) {
+            this.message = message;
+            computer.queueEvent("ae_crafting", error, id, message);
+        }
+
+        @LuaFunction public final long getId() { return id; }
+        @LuaFunction public final synchronized boolean isDone() { return done; }
+        @LuaFunction public final synchronized boolean isCanceled() { return canceled; }
+        @LuaFunction public final synchronized boolean isCraftingStarted() { return stage >= 2 && !failed; }
+        @LuaFunction public final synchronized boolean isCalculationStarted() { return stage >= 1; }
+        @LuaFunction public final synchronized boolean isCalculationNotSuccessful() { return failed; }
+        @LuaFunction public final synchronized boolean hasErrorOccurred() { return failed; }
+        @LuaFunction public final synchronized String getDebugMessage() { return message; }
+        @LuaFunction public final Object getRequestedItem() { return MeBridge.stack(item, amount, true); }
+        @LuaFunction public final synchronized long getTotalItems() { return stage >= 2 ? amount : -1; }
+        @LuaFunction public final synchronized long getItemProgress() { return done ? amount : 0; }
+        @LuaFunction public final Object getEmittedItems() { return List.of(); }
+        @LuaFunction public final Object getUsedItems() { return List.of(); }
+        @LuaFunction public final synchronized Object getMissingItems() { return failed ? List.of(MeBridge.stack("minecraft:diamond", amount, false)) : List.of(); }
+        @LuaFunction public final Object getFinalOutput() { return MeBridge.stack(item, amount, true); }
+        @LuaFunction public final synchronized boolean cancel() { if (done || failed) return false; canceled = true; return true; }
+    }
+
+    /**
+     * Advanced Peripherals' ME Bridge ({@code me_bridge}) on a small AE2 network: 128 iron ingots
+     * (craftable), 64 cobblestone and 4000 mB of water. Crafting iron takes a second of game time;
+     * crafting diamonds fails with MISSING_ITEMS. Exports only reach {@code up}. No Applied
+     * Mekanistics, so chemicals fail with ADDON_NOT_LOADED.
+     */
+    public static final class MeBridge extends Fake {
+        private long now;
+        private long nextId = 1;
+        private final List<CraftJob> jobs = new CopyOnWriteArrayList<>();
+
+        @Override public String getType() { return "me_bridge"; }
+
+        @Override
+        synchronized void tick(long gameMs) {
+            now = gameMs;
+            for (var job : jobs) job.tick(gameMs);
+        }
+
+        static Map<String, Object> stack(String name, long count, boolean craftable) {
+            var stack = new HashMap<String, Object>();
+            stack.put("name", name);
+            stack.put("count", count);
+            stack.put("displayName", name.equals("minecraft:iron_ingot") ? "Iron Ingot" : name.equals("minecraft:diamond") ? "Diamond" : "Cobblestone");
+            stack.put("maxStackSize", 64);
+            stack.put("tags", name.equals("minecraft:iron_ingot") ? List.of("minecraft:item/c:ingots/iron", "minecraft:item/c:ingots") : List.of());
+            stack.put("fingerprint", Integer.toHexString(name.hashCode()));
+            stack.put("components", Map.of());
+            stack.put("isCraftable", craftable);
+            return stack;
+        }
+
+        private static List<Map<String, Object>> items() {
+            return List.of(stack("minecraft:iron_ingot", 128, true), stack("minecraft:cobblestone", 64, false));
+        }
+
+        private static String nameOf(Map<?, ?> filter) {
+            var name = filter.get("name");
+            return name instanceof String text ? text : "";
+        }
+
+        private static boolean matches(Map<String, Object> stack, Map<?, ?> filter) {
+            var name = nameOf(filter);
+            if (name.startsWith("#")) return ((List<?>) stack.get("tags")).contains("minecraft:item/" + name.substring(1));
+            return name.isEmpty() || stack.get("name").equals(name);
+        }
+
+        @LuaFunction(mainThread = true) public final boolean isConnected() { return true; }
+        @LuaFunction(mainThread = true) public final MethodResult isOnline() { return MethodResult.of(true); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getItem(IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            if (filter.isEmpty()) return MethodResult.of(null, "EMPTY_FILTER");
+            return MethodResult.of(items().stream().filter(stack -> matches(stack, filter)).findFirst().orElse(null));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getItems(IArguments args) throws LuaException {
+            var filter = args.optTable(0).orElse(Map.of());
+            return MethodResult.of(items().stream().filter(stack -> matches(stack, filter)).toList());
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getCraftableItems(IArguments args) throws LuaException {
+            return MethodResult.of(List.of(stack("minecraft:iron_ingot", 0, true)));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getFluids(IArguments args) {
+            var water = new HashMap<String, Object>();
+            water.put("name", "minecraft:water");
+            water.put("count", 4000);
+            water.put("displayName", "Water");
+            water.put("tags", List.of("minecraft:fluid/minecraft:water"));
+            water.put("fluidType", Map.of("viscosity", 1000, "density", 1000, "temperature", 300));
+            water.put("components", Map.of());
+            water.put("fingerprint", "w");
+            water.put("isCraftable", false);
+            return MethodResult.of(List.of(water));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getChemicals(IArguments args) { return MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS"); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult exportItem(IComputerAccess computer, IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            var target = args.getString(1);
+            if (!target.equals("up")) return MethodResult.of(0, "INVENTORY_NOT_FOUND");
+            var count = filter.get("count");
+            return MethodResult.of(count instanceof Number number ? number.intValue() : 64, null);
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult getStoredEnergy() { return MethodResult.of(1600.0); }
+        @LuaFunction(mainThread = true) public final MethodResult getEnergyCapacity() { return MethodResult.of(8000.0); }
+        @LuaFunction(mainThread = true) public final MethodResult getEnergyUsage() { return MethodResult.of(12.5); }
+        @LuaFunction(mainThread = true) public final MethodResult getAverageEnergyInput() { return MethodResult.of(20.0); }
+        @LuaFunction(mainThread = true) public final MethodResult getTotalItemStorage() { return MethodResult.of(1000); }
+        @LuaFunction(mainThread = true) public final MethodResult getUsedItemStorage() { return MethodResult.of(192); }
+        @LuaFunction(mainThread = true) public final MethodResult getAvailableItemStorage() { return MethodResult.of(808); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getCraftingCPUs() {
+            return MethodResult.of(List.of(Map.of("name", "Main CPU", "storage", 65536, "coProcessors", 2, "isBusy", false, "selectionMode", "ANY")));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult isCraftable(IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            return MethodResult.of("item".equals(filter.get("type")) && nameOf(filter).equals("minecraft:iron_ingot"));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult craftItem(IComputerAccess computer, IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            var name = nameOf(filter);
+            if (name.isEmpty()) return MethodResult.of(null, "EMPTY_FILTER");
+            if (!name.equals("minecraft:iron_ingot") && !name.equals("minecraft:diamond")) return MethodResult.of(null, "NOT_CRAFTABLE");
+            var count = filter.get("count");
+            var job = new CraftJob(nextId++, name, count instanceof Number number ? number.longValue() : 64, name.equals("minecraft:diamond"), now, computer);
+            jobs.add(job);
+            return MethodResult.of(job);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getCraftingTask(int id) {
+            return MethodResult.of(jobs.stream().filter(job -> job.id == id).findFirst().orElse(null));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getPatterns(IArguments args) throws LuaException {
+            var pattern = new HashMap<String, Object>();
+            var ingot = stack("minecraft:iron_ingot", 9, true);
+            pattern.put("primaryOutput", ingot);
+            pattern.put("outputs", List.of(ingot));
+            pattern.put("inputs", List.of(Map.of("primaryInput", stack("minecraft:cobblestone", 1, false), "multiplier", 9)));
+            pattern.put("patternType", "crafting");
+            var filter = args.optTable(0).orElse(Map.of());
+            if (filter.isEmpty()) return MethodResult.of(List.of(pattern));
+            var output = filter.get("output");
+            if (output instanceof Map<?, ?> wanted && nameOf(wanted).equals("minecraft:iron_ingot")) return MethodResult.of(pattern);
+            return MethodResult.of(null, "NOT_FOUND");
+        }
+    }
+
     private record Detach(long at, ComputerSide side) {}
 
     public static void main(String[] argv) throws Exception {
+        System.setOut(new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, StandardCharsets.UTF_8));
         var options = new HashMap<String, String>();
         for (var i = 0; i < argv.length; i++) {
             var key = argv[i].replaceFirst("^--", "");
@@ -569,11 +942,14 @@ public final class HeadlessComputer {
         var fakes = new ArrayList<Fake>();
         if (monitor != null) computer.getEnvironment().setPeripheral(ComputerSide.TOP, monitor);
         if (peripherals) {
-            var sides = options.get("peripherals").equals("more")
-                ? Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Printer(), ComputerSide.RIGHT, new CommandBlock(),
-                    ComputerSide.BACK, new Neighbour(), ComputerSide.BOTTOM, new FluidTank(), ComputerSide.FRONT, new EnergyCell())
-                : Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
+            var sides = switch (options.get("peripherals")) {
+                case "more" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Printer(), ComputerSide.RIGHT, new CommandBlock(),
+                    ComputerSide.BACK, new Neighbour(), ComputerSide.BOTTOM, new FluidTank(), ComputerSide.FRONT, new EnergyCell());
+                case "ap" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new PlayerDetector(),
+                    ComputerSide.BACK, new EnvironmentDetector(), ComputerSide.BOTTOM, new GeoScanner(), ComputerSide.FRONT, new MeBridge());
+                default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
                     ComputerSide.BOTTOM, new Relay(), ComputerSide.FRONT, new Drive());
+            };
             sides.forEach((side, fake) -> {
                 computer.getEnvironment().setPeripheral(side, fake);
                 fakes.add(fake);

@@ -1,0 +1,61 @@
+---
+title: World
+description: The Environment Detector, Geo Scanner, Block Reader and Energy Detector.
+---
+
+These blocks read the world around them.
+
+```ts
+import { EnvironmentDetector, GeoScanner } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const environment = yield* Peripheral.find(EnvironmentDetector);
+  const scanner = yield* Peripheral.find(GeoScanner);
+
+  const { raining } = yield* environment.weather;
+  const ores = yield* scanner.analyzeChunk;
+
+  yield* Effect.log(`raining: ${raining}, ores here: ${Object.keys(ores).join(", ")}`);
+});
+
+CcRuntime.runMain(program);
+```
+
+## Environment Detector
+
+| Call                    | Gives                                                              |
+| ----------------------- | ------------------------------------------------------------------ |
+| `biome`, `dimension`    | Ids, e.g. `minecraft:plains`, `minecraft:overworld`                |
+| `dimensions`            | Every dimension on the server                                      |
+| `light`                 | `{ block, sky, day }`, 0 to 15                                     |
+| `time`                  | The time of day in ticks                                           |
+| `weather`               | `{ raining, thundering, sunny }`                                   |
+| `moonPhase`             | `Option<MoonPhase>`, 0 (full) to 7; `moonPhaseNames` names them    |
+| `isSlimeChunk`          | Whether slimes spawn in this chunk                                 |
+| `canSleepHere`          | Whether it is night                                                |
+| `canSleep(player)`      | `{ canSleep }`, or `{ canSleep: false, reason }`                   |
+| `radiation`             | Mekanism radiation in Sv/h; fails without Mekanism                 |
+| `scanEntities(radius)`  | Living entities nearby, positioned relative to the detector        |
+| `scanCost(radius)`, `scanCooldown`, `fuel` | What scanning costs, and its fuel                |
+
+## Geo Scanner
+
+| Call             | Gives                                                                   |
+| ---------------- | ----------------------------------------------------------------------- |
+| `scan(radius)`   | Every non-air block within `radius`: `{ name, tags, x, y, z }`, relative |
+| `analyzeChunk`   | How many of each ore are in this chunk, by block name                   |
+| `cost(radius)`   | The fuel a scan costs; `ApError` past the maximum radius                |
+| `cooldown`       | Milliseconds until the next scan                                        |
+| `fuel`           | `{ level, max, consumptionRate, setConsumptionRate }`                   |
+
+Scanning too often fails with `ApCooldown`. Fuel only matters if AP's config turns it on.
+
+## Block Reader
+
+The Block Reader reads the block in front of it: `block` (`None` for air), `states` (its block state properties), `data` (a block entity's saved data, as a table) and `isBlockEntity`.
+
+## Energy Detector
+
+The Energy Detector measures FE flowing through it: `transferRate` and `transferRateLimit`, and `setTransferRateLimit(limit)` to throttle it.

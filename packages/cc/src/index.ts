@@ -1,5 +1,7 @@
 export * from "./namespaces.ts";
 
+export * as Lua from "./Lua.ts";
+
 export * as ModemRpc from "./ModemRpc.ts";
 
 export * from "./peripherals/index.ts";

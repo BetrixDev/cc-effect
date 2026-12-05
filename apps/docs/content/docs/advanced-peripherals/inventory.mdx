@@ -1,0 +1,43 @@
+---
+title: Inventory
+description: The Inventory Manager moves items in and out of a player's inventory; NBT Storage keeps data.
+---
+
+## Inventory Manager
+
+An Inventory Manager holds a Memory Card bound to a player, and moves items between that player's inventory and a container next to it.
+
+```ts
+import { InventoryManager } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const manager = yield* Peripheral.find(InventoryManager);
+
+  const moved = yield* manager.give("up", { name: "minecraft:bread", count: 16 });
+
+  yield* Effect.log(`gave ${moved} bread`);
+});
+
+CcRuntime.runMain(program);
+```
+
+| Call                     | Gives                                                                      |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `owner`                  | `Option` of the bound player's name                                        |
+| `items`                  | The main inventory, slots 0 to 35, as `SlotItemStack`s                     |
+| `armor`                  | What they wear, slots 100 to 103                                           |
+| `isWearing(slot)`        | Whether an armor slot (`100` boots to `103` helmet) is filled              |
+| `mainHand`, `offHand`    | `Option` of the held stack                                                 |
+| `freeSlot`               | `Option` of the first empty slot                                           |
+| `emptySlots`             | How many slots are empty                                                   |
+| `container(side)`        | The items in the container on that side                                    |
+| `give(side, filter)`     | Moves from the container to the player: how many moved                     |
+| `take(side, filter)`     | Moves from the player to the container: how many moved                     |
+
+The filters take `fromSlot` and `toSlot` as well; `offHandSlot` (36) is exported. Without a bound Memory Card, calls about the player fail with `PeripheralCallError`.
+
+## NBT Storage
+
+NBT Storage keeps a table of data in the block, so it survives the computer being replaced. `read` gives what is stored (`{}` when empty), and `write(data)` replaces it with a table or SNBT/JSON text, failing with `ApError` if it's too big or doesn't parse.

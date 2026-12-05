@@ -5,6 +5,7 @@ import { PeripheralCallError, PeripheralDetached } from "../peripheral/errors.ts
 import type { Device } from "../peripheral/kind.ts";
 import * as Raw from "../Raw.ts";
 import { api } from "./api.ts";
+import { show } from "./lua.ts";
 import type { LuaRecord, LuaValue } from "./lua.ts";
 
 const isObject = (value: unknown): value is LuaRecord => typeof value === "object" && value !== null;
@@ -44,7 +45,7 @@ export const device = (name: string): Device => {
               new PeripheralCallError({
                 peripheral: name,
                 method,
-                message: `unexpected result: ${textutils.serialise(first, { compact: true })}`,
+                message: `unexpected result: ${show(first)}`,
               }),
           ),
         ),

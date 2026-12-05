@@ -34,3 +34,14 @@ export const keysOf = (value: LuaValue): ReadonlyArray<string> => {
 
   return result.toSorted();
 };
+
+/**
+ * A Lua value as compact text, for messages: `textutils.serialise`, allowing a table that appears
+ * more than once (CC hands the same Java object over as the same table), and falling back to
+ * `tostring` for what can't be serialised (functions).
+ */
+export const show = (value: LuaValue): string => {
+  const [ok, text] = pcall(() => textutils.serialise(value, { compact: true, allow_repetitions: true }));
+
+  return ok ? String(text) : tostring(value);
+};

@@ -1,0 +1,79 @@
+---
+title: Chat Box
+description: Send chat messages and toasts with typed rich text, and hear what players say.
+---
+
+A Chat Box sends messages to players' chat, shows them toasts, and hears everything said in chat.
+
+```ts
+import { ChatBox } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const chat = yield* Peripheral.find(ChatBox);
+
+  yield* chat.say("Server bot online", { prefix: "Bot", brackets: "<>", bracketColor: "&6" });
+
+  yield* chat.messages.pipe(
+    Stream.filter(({ message }) => message === "!ping"),
+    Stream.runForEach(({ username }) => chat.tell(username, { text: "pong", color: "green" })),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+## Sending
+
+```ts
+chat.say(message, options?)             // to every player in range
+chat.tell(player, message, options?)    // to one player, by name or UUID
+chat.toast(player, { title, message }, options?) // a pop-up, like an advancement's
+```
+
+A message is a plain string, or rich text as a `TextComponent`. Plain strings may use `&` formatting codes (`"&aGreen &lbold"`), which AP converts. Unicode is sent as is.
+
+All three take the same options:
+
+| Option         | Default            | Means                                                  |
+| -------------- | ------------------ | ------------------------------------------------------ |
+| `prefix`       | AP's config (`AP`) | Shown in brackets before the message; text or rich text |
+| `brackets`     | `"[]"`             | The two characters around the prefix                   |
+| `bracketColor` | none               | A formatting code or two: `"&6"`, `"&6&l"`              |
+| `range`        | AP's config        | Only players within this many blocks                   |
+
+`tell` with rich text has no `range` option: AP reads that argument differently for rich text, so the type leaves it out.
+
+Sending fails with `ApCooldown` if the Chat Box sent a message too recently (set by AP's `chatBoxCooldown` config), and with `ApError` for a message that's too long or a player who isn't online.
+
+## Rich text
+
+`TextComponent` is Minecraft's JSON text format, typed:
+
+```ts
+yield* chat.say([
+  { text: "Stock: ", color: "gray" },
+  { text: "128", color: "#55ff55", bold: true, hoverEvent: { action: "show_text", contents: "in the ME system" } },
+  { text: " [refresh]", color: "aqua", clickEvent: { action: "run_command", value: "/trigger refresh" } },
+]);
+```
+
+A component is a string, a list (the first styles the rest), or an object with `text`, `translate`, `keybind` or `selector` and any of `color` (a named color or `#rrggbb`), `bold`, `italic`, `underlined`, `strikethrough`, `obfuscated`, `font`, `insertion`, `clickEvent`, `hoverEvent` and `extra`. A misspelled color, a `run_command` without a slash, or an unknown click action doesn't compile. The handle serializes it to JSON for AP; you never write JSON text yourself.
+
+## Hearing chat
+
+`chat.messages` is a `Stream` of what players say:
+
+```ts
+interface ChatMessage {
+  readonly username: string;
+  readonly uuid: string;
+  readonly message: string;
+  /** Sent with a leading $: hidden from other players, still heard by Chat Boxes. */
+  readonly hidden: boolean;
+}
+```
+
+The `chat` event is global: with two Chat Boxes attached, each message arrives twice. The `chatMessages` stream, exported alongside `ChatBox`, is the same stream without a handle.

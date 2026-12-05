@@ -1,0 +1,155 @@
+---
+title: Advanced Peripherals
+description: Typed Effect handles for every Advanced Peripherals block, from the Chat Box to ME and RS Bridges.
+---
+
+[Advanced Peripherals](https://docs.advanced-peripherals.de/0.7/) (AP) adds blocks that let computers talk in chat, find players, run AE2 and Refined Storage networks, read MineColonies, and more. `@cc-effect/advanced-peripherals` gives every one of them a typed handle in the same style as `@cc-effect/cc`'s own peripherals: calls are `Effect`s, events are `Stream`s, AP's results are decoded into typed objects, and its failures are typed errors.
+
+```ts
+import { ChatBox, MeBridge } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const chat = yield* Peripheral.find(ChatBox);
+  const me = yield* Peripheral.find(MeBridge);
+
+  yield* chat.messages.pipe(
+    Stream.filter(({ message }) => message === "!iron"),
+    Stream.runForEach(({ username }) =>
+      Effect.gen(function* () {
+        const iron = yield* me.items.get("minecraft:iron_ingot");
+        const count = Option.match(iron, { onNone: () => 0, onSome: (stack) => stack.count });
+
+        yield* chat.tell(username, [{ text: "Iron: " }, { text: `${count}`, color: "green" }]);
+      }),
+    ),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+It targets Advanced Peripherals 0.7 for Minecraft 1.21.1.
+
+## Installing
+
+```sh
+bun add @cc-effect/advanced-peripherals
+```
+
+It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already has.
+
+## The peripherals
+
+| Kind                  | Block                | Page                                                     |
+| --------------------- | -------------------- | -------------------------------------------------------- |
+| `ChatBox`             | Chat Box             | [Chat Box](/docs/advanced-peripherals/chat-box)          |
+| `PlayerDetector`      | Player Detector      | [Player Detector](/docs/advanced-peripherals/player-detector) |
+| `MeBridge`            | ME Bridge            | [Storage bridges](/docs/advanced-peripherals/storage)    |
+| `RsBridge`            | RS Bridge            | [Storage bridges](/docs/advanced-peripherals/storage)    |
+| `EnvironmentDetector` | Environment Detector | [World](/docs/advanced-peripherals/world)                |
+| `GeoScanner`          | Geo Scanner          | [World](/docs/advanced-peripherals/world)                |
+| `BlockReader`         | Block Reader         | [World](/docs/advanced-peripherals/world)                |
+| `EnergyDetector`      | Energy Detector      | [World](/docs/advanced-peripherals/world)                |
+| `InventoryManager`    | Inventory Manager    | [Inventory](/docs/advanced-peripherals/inventory)        |
+| `NbtStorage`          | NBT Storage          | [Inventory](/docs/advanced-peripherals/inventory)        |
+| `ColonyIntegrator`    | Colony Integrator    | [Colonies](/docs/advanced-peripherals/colonies)          |
+
+AP 0.7 has no Redstone Integrator or AR Controller, so neither has a handle. Turtle upgrades (the chunky, weak and end automata, and the turtle versions of these blocks) aren't covered yet.
+
+Every kind works with the `Peripheral` functions from `@cc-effect/cc`:
+
+```ts
+const chat = yield* Peripheral.find(ChatBox); // the first Chat Box, or PeripheralNotFound
+const bridges = yield* Peripheral.findAll(MeBridge); // every ME Bridge
+const left = yield* Peripheral.wrap(PlayerDetector, "left"); // by side or network name
+```
+
+Most programs want each block as a service, chosen once when the program starts:
+
+```ts
+class Chat extends Peripheral.Service<Chat>()("Chat", ChatBox) {}
+
+class Storage extends Peripheral.Service<Storage>()("Storage", MeBridge) {}
+
+CcRuntime.runMain(program, { layer: Layer.mergeAll(Chat.layer(), Storage.layer()) });
+```
+
+## Errors
+
+Every call can fail with `PeripheralFailure` from `@cc-effect/cc`: `PeripheralDetached` if the block is broken or unplugged mid-call, or `PeripheralCallError` if AP throws (it does, for example, when an Inventory Manager has no Memory Card).
+
+Many AP methods report failure by returning `nil` and a reason instead. Those fail with `ApFailure`, which adds two errors:
+
+```ts
+class ApError {
+  readonly _tag: "ApError";
+  readonly peripheral: string;
+  readonly method: string;
+  /** "NOT_CONNECTED", "ITEM_NOT_FOUND", "Not enough fuel for operation", ... */
+  readonly reason: ApReason;
+}
+
+class ApCooldown {
+  readonly _tag: "ApCooldown";
+  readonly peripheral: string;
+  readonly method: string;
+  /** "chatMessage", "scanBlocks", "scanEntities" */
+  readonly operation: string;
+}
+```
+
+`ApReason` lists AP's documented reasons, so your editor completes them, and still accepts any string, because AP adds more. `ApCooldown` is its own error so a rate-limited call can be retried on it alone:
+
+```ts
+yield* chat.say("hello").pipe(
+  Effect.retry({ while: (error) => error._tag === "ApCooldown", schedule: Schedule.spaced("1 second") }),
+);
+```
+
+When AP has nothing to give, the handle returns an `Option` instead of failing: a player who is offline, an item that isn't in storage, a block that is air.
+
+## Filters
+
+Calls that pick items, fluids or chemicals take a filter. A string is a registry name, or a tag with a leading `#`; an object matches by exactly one of `name`, `tag` or `fingerprint`, with an optional `count`:
+
+```ts
+me.items.get("minecraft:iron_ingot");
+me.items.list("#c:ingots");
+me.items.export({ tag: "c:ingots/iron", count: 32 }, "minecraft:chest_0");
+me.items.get({ fingerprint: "1A2B..." }); // from /advancedperipherals getHashItem
+```
+
+A filter with both a `name` and a `tag` doesn't compile. Item filters also take `components` (as SNBT text or a table). The Inventory Manager's filters add `fromSlot` and `toSlot`.
+
+## Stacks
+
+Items, fluids and chemicals are decoded into `ItemStack`, `FluidStack` and `ChemicalStack`, told apart by `type` (`"item"`, `"fluid"` or `"chemical"`):
+
+```ts
+interface ItemStack {
+  readonly type: "item";
+  readonly name: string; // "minecraft:iron_ingot"
+  readonly displayName: string;
+  readonly count: number; // millibuckets, for fluids and chemicals
+  readonly maxStackSize: number;
+  readonly tags: ReadonlyArray<string>; // "minecraft:item/c:ingots"
+  readonly fingerprint: Option.Option<string>;
+  readonly isCraftable: Option.Option<boolean>;
+  readonly components: Option.Option<LuaRecord>;
+  readonly raw: LuaRecord;
+}
+```
+
+Fields AP only sometimes sends are `Option`s. Every decoded object keeps AP's table as `raw`, for fields a mod adds that the types don't name.
+
+## Events
+
+AP's events become `Stream`s. Some are queued by one block for its own computer (`playerClick`); others, like `chat`, `playerJoin` and the crafting events, are global: AP queues one for every block of that kind attached. A computer with two Chat Boxes hears each message twice. To avoid that, attach one block of each kind, or listen on just one handle's stream.
+
+## Wrapping other peripherals
+
+The `Lua` namespace in `@cc-effect/cc` holds the decoders this package is built from (`Lua.string`, `Lua.array`, `Lua.at`, `Lua.position`, ...). Use them with `Peripheral.kind` to give another mod's peripheral a typed handle the same way.

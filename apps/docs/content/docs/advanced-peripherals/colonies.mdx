@@ -1,0 +1,42 @@
+---
+title: Colonies
+description: Read a MineColonies colony with the Colony Integrator.
+---
+
+A Colony Integrator inside a MineColonies colony reads it: its citizens, buildings, requests, work orders and research.
+
+```ts
+import { ColonyIntegrator } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const colony = yield* Peripheral.find(ColonyIntegrator);
+  const info = yield* colony.info;
+  const citizens = yield* colony.citizens;
+
+  yield* Effect.log(`${info.name}: ${info.citizens}/${info.maxCitizens} citizens, happiness ${info.happiness}`);
+
+  for (const citizen of citizens.filter((citizen) => citizen.isIdle)) {
+    yield* Effect.log(`${citizen.name} is idle`);
+  }
+});
+
+CcRuntime.runMain(program);
+```
+
+| Call                           | Gives                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `isInColony`                   | Whether the integrator is inside a colony                              |
+| `isWithin(position)`           | Whether a position is inside the colony                                |
+| `info`                         | Id, name, style, location, happiness, raid and attack state, counts    |
+| `citizens`                     | Citizens: job, home, skills, health, state, ...                        |
+| `visitors`                     | Visitors, with what they cost to recruit                               |
+| `buildings`                    | Buildings: type, level, style, who works there, storage                |
+| `requests`                     | Open requests and the items that would fill them                       |
+| `workOrders`                   | Builder work orders                                                    |
+| `workOrderResources(id)`       | `Option` of what a work order still needs                              |
+| `builderResources(position)`   | `Option` of what the builder whose hut is there needs                  |
+| `research`                     | The research tree, by branch                                           |
+
+Outside a colony, calls about it fail with `PeripheralCallError`. Every decoded object keeps AP's table as `raw`, for fields not named here.

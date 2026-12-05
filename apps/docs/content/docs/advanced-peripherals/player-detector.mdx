@@ -1,0 +1,59 @@
+---
+title: Player Detector
+description: Find players, check who is nearby, and follow joins, leaves and clicks.
+---
+
+A Player Detector finds players: who is online, who is near, and where someone is.
+
+```ts
+import { PlayerDetector } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const detector = yield* Peripheral.find(PlayerDetector);
+
+  yield* detector.clicks.pipe(
+    Stream.runForEach(({ username }) =>
+      Effect.gen(function* () {
+        const info = yield* detector.player(username);
+
+        yield* Option.match(info, {
+          onNone: () => Effect.log(`${username} is out of range`),
+          onSome: ({ x, y, z }) => Effect.log(`${username} is at ${x} ${y} ${z}`),
+        });
+      }),
+    ),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+## Finding players
+
+| Call                                         | Gives                                         |
+| -------------------------------------------- | --------------------------------------------- |
+| `online`                                     | Every online player's name                    |
+| `player(name, { decimals? })`                | `Option<PlayerInfo>`: `None` if offline or out of range |
+| `inRange(range)`                             | Players within `range` blocks                 |
+| `inArea(from, to)`                           | Players inside a box between two absolute corners |
+| `inCuboid(width, height, depth)`             | Players inside a box centred on the detector  |
+| `isInRange(range, username?)`                | Whether that player, or any player, is in range |
+| `isInArea(from, to, username?)`              | The same, for a box                           |
+| `isInCuboid(width, height, depth, username?)` | The same, for a centred box                   |
+
+`PlayerInfo` has `x`, `y` and `z`, and `details`, which is `Some` when AP's config lets the detector see more: UUID, dimension, yaw and pitch, health, air, and respawn point. `decimals` (0 to 4) rounds the position.
+
+## Events
+
+| Stream             | Element                         | Scope            |
+| ------------------ | ------------------------------- | ---------------- |
+| `clicks`           | `{ username }`                  | This detector    |
+| `joins`            | `{ username, dimension }`       | Global           |
+| `leaves`           | `{ username, dimension }`       | Global           |
+| `dimensionChanges` | `{ username, from, to }`        | Global           |
+
+Global events arrive once for every Player Detector attached. `playerJoins`, `playerLeaves` and `dimensionChanges` are also exported as streams of their own, for programs that don't need a handle.
