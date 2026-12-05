@@ -18,3 +18,4 @@ coverage
 # Spike build output (effect source copy, Lua bundle, Cobalt jar)
 spikes/*/.work
 .craftos
+.claude/worktrees
