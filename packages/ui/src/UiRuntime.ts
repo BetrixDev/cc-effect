@@ -24,7 +24,7 @@ export interface RunOptions {
 interface Target {
   readonly terminal: ITerminal;
   readonly presses: Stream.Stream<readonly [x: number, y: number]>;
-  readonly resizes: Stream.Stream<void>;
+  readonly resizes: Stream.Stream<{ readonly width: number; readonly height: number }>;
 }
 
 const makeNode = (tag: string, text: string): UiNode => ({
@@ -171,7 +171,13 @@ const position = ([, , x, y]: Events.CcEvent) => [Number(x), Number(y)] as const
 const computer: Effect.Effect<Target> = Effect.sync(() => ({
   terminal: term.current(),
   presses: Events.stream("mouse_click").pipe(Stream.map(position)),
-  resizes: Events.stream("term_resize").pipe(Stream.map(() => undefined)),
+  resizes: Events.stream("term_resize").pipe(
+    Stream.map(() => {
+      const [width, height] = term.getSize();
+
+      return { width, height };
+    }),
+  ),
 }));
 
 const monitorTarget = (choice: true | string, textScale: TextScale) =>

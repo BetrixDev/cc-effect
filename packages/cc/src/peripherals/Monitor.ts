@@ -20,20 +20,30 @@ export interface Monitor {
   readonly textScale: Effect.Effect<number, PeripheralFailure>;
   /** Touches (right-clicks) on this monitor, in character cells from 1, 1. */
   readonly touches: Stream.Stream<{ readonly x: number; readonly y: number }>;
-  /** This monitor changed size (its text scale changed, or it was extended). */
-  readonly resizes: Stream.Stream<void>;
+  /** This monitor's new size in characters, each time it changes (text scale, or the monitor grew). */
+  readonly resizes: Stream.Stream<{ readonly width: number; readonly height: number }>;
 }
 
 export const Monitor = kind(
   "monitor",
-  (device): Monitor => ({
-    name: device.name,
-    term: make(terminalOf(device.name) ?? term.current()),
-    setTextScale: (scale) => device.run("setTextScale", scale),
-    textScale: device.get(Decode.number, "getTextScale"),
-    touches: device.events("monitor_touch").pipe(Stream.map(([x, y]) => ({ x: Number(x), y: Number(y) }))),
-    resizes: device.events("monitor_resize").pipe(Stream.map(() => undefined)),
-  }),
+  (device): Monitor => {
+    const terminal = terminalOf(device.name) ?? term.current();
+
+    return {
+      name: device.name,
+      term: make(terminal),
+      setTextScale: (scale) => device.run("setTextScale", scale),
+      textScale: device.get(Decode.number, "getTextScale"),
+      touches: device.events("monitor_touch").pipe(Stream.map(([x, y]) => ({ x: Number(x), y: Number(y) }))),
+      resizes: device.events("monitor_resize").pipe(
+        Stream.map(() => {
+          const [width, height] = terminal.getSize();
+
+          return { width, height };
+        }),
+      ),
+    };
+  },
   { accepts: (device) => Effect.sync(() => terminalOf(device.name) !== undefined) },
 );
 

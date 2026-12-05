@@ -1,5 +1,6 @@
 import { CcRuntime, Monitor, Peripheral } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import { outcome, record } from "./trace.ts";
 
@@ -38,7 +39,15 @@ const program = Effect.gen(function* () {
     `generic(left).call(getItemDetail, 99): ${yield* outcome(generic.call("getItemDetail", 99), (values) => textutils.serialise(values, { compact: true }))}`,
   );
 
+  const resized = yield* screen.resizes.pipe(Stream.take(1), Stream.runCollect, Effect.forkChild);
+
+  yield* Effect.sleep("50 millis");
+
   yield* screen.setTextScale(2);
+
+  const [size] = yield* Fiber.join(resized);
+
+  yield* record(`resized to: ${size === undefined ? "nothing" : `${size.width}x${size.height}`}`);
 
   yield* record(`textScale after setTextScale(2): ${yield* outcome(screen.textScale, (scale) => `${scale}`)}`);
 

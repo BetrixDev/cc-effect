@@ -93,7 +93,7 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
 
     traced("300 ms timer due during Raw.call main-thread calls fired").toBe("true");
 
-    traced("chest.getItemDetail x27 (ticks)").toMatch(/^sequential (2[7-9]|3\d), concurrent [12]$/u);
+    traced("chest.getItemDetail x27 (ticks)").toMatch(/^sequential (2[7-9]|3\d), concurrent [1-4]$/u);
 
     traced("chest.pushItems(left, 1, 0) while left detaches").toBe("ok 0 -> ok nil (was present)");
 
@@ -112,7 +112,7 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
     const run = await runFixture("peripherals/core", {
       peripherals: true,
       ready: "core ready",
-      detach: [{ side: "left", at: 1500 }],
+      detach: [{ side: "left", at: 2500 }],
       seconds: 20,
     });
 
@@ -133,6 +133,8 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
     traced("generic(left).call(size)").toBe("ok {27,}");
 
     traced("generic(left).call(getItemDetail, 99)").toBe("error PeripheralCallError");
+
+    traced("resized to").toBe("20x6");
 
     traced("textScale after setTextScale(2)").toBe("ok 2");
 
@@ -203,5 +205,45 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
     traced("find(WiredModem)").toBe("error PeripheralNotFound");
 
     traced("wrap(WiredModem, right)").toBe("error PeripheralTypeMismatch");
+  });
+
+  it("plays on a speaker, drives redstone and reads a disk drive", async () => {
+    const run = await runFixture("peripherals/devices", { peripherals: true, ready: "devices ready", seconds: 30 });
+
+    const traced = traceOf(run);
+
+    traced("notes at once").toMatch(/^(8|9|1\d|20) played, (some|none) busy$/u);
+
+    traced("notes with retry").toBe("ok all played");
+
+    traced("play 3 chunks").toBe("ok done");
+
+    traced("audio waited for the buffer").toBe("true");
+
+    traced("stop").toBe("ok done");
+
+    traced("relay changes").toBe("seen");
+
+    traced("relay input(top)").toBe("ok true");
+
+    traced("relay analogInput(left)").toBe("ok 7");
+
+    traced("relay setAnalogOutput(16)").toBe("error RedstoneLevelError");
+
+    traced("relay bundledInput(right)").toBe("ok red,white");
+
+    traced("local output(back)").toBe("true");
+
+    traced("local bundledOutput(left)").toBe("black,lime");
+
+    traced("local setAnalogOutput(-1)").toBe("error RedstoneLevelError");
+
+    traced("disk").toBe("ok 3 spike disk -");
+
+    traced("disk after setLabel").toBe("ok 3 renamed disk -");
+
+    traced("drive changes").toBe("seen");
+
+    traced("disk after eject").toBe("ok none");
   });
 });

@@ -66,19 +66,29 @@ public final class HeadlessComputer {
 
     private record ScheduledEvent(long at, String name, Object[] args) {}
 
-    /** An advanced monitor: the terminal API plus text scale, over its own terminal. */
+    /**
+     * An advanced monitor: the terminal API plus text scale, over its own terminal. A change of size
+     * queues {@code monitor_resize}, as in game.
+     */
     public static final class Monitor extends TermMethods implements IPeripheral {
         private final Terminal terminal = new Terminal(39, 12, true);
+        private final List<IComputerAccess> computers = new CopyOnWriteArrayList<>();
         private double scale = 1;
 
         @Override public Terminal getTerminal() { return terminal; }
         @Override public String getType() { return "monitor"; }
         @Override public boolean equals(IPeripheral other) { return other == this; }
+        @Override public void attach(IComputerAccess computer) { computers.add(computer); }
+        @Override public void detach(IComputerAccess computer) { computers.remove(computer); }
 
         @LuaFunction
         public void setTextScale(double scale) {
             this.scale = scale;
-            terminal.resize((int) Math.max(1, Math.round(39 / scale)), (int) Math.max(1, Math.round(12 / scale)));
+            var width = (int) Math.max(1, Math.round(39 / scale));
+            var height = (int) Math.max(1, Math.round(12 / scale));
+            if (width == terminal.getWidth() && height == terminal.getHeight()) return;
+            terminal.resize(width, height);
+            for (var computer : computers) computer.queueEvent("monitor_resize", computer.getAttachmentName());
         }
 
         @LuaFunction
