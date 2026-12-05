@@ -246,4 +246,40 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
 
     traced("disk after eject").toBe("ok none");
   });
+
+  it("prints pages, runs commands, and reads computers, tanks and energy", async () => {
+    const run = await runFixture("peripherals/more", { peripherals: "more", ready: "more ready", seconds: 20 });
+
+    const traced = traceOf(run);
+
+    traced("levels").toBe("64 ink, 1 paper");
+
+    traced("page").toBe("ok 25x21, print -> 1,3, write -> 4,3");
+
+    traced("unavailable").toBe("ink 63, paper 0");
+
+    traced("command").toBe("say hi");
+
+    traced("run say").toBe("ok ran");
+
+    traced("run bogus").toBe("CommandFailed Unknown command");
+
+    traced("computer").toBe("#7 neighbour");
+
+    traced("isOn").toBe("false");
+
+    traced("isOn after turnOn").toBe("true");
+
+    traced("isOn after shutdown").toBe("false");
+
+    traced("tanks").toBe("1=minecraft:waterx4000");
+
+    traced("push 1000").toBe("ok 1000");
+
+    traced("pull lava").toBe("ok 0");
+
+    traced("push to nowhere").toBe("error PeripheralCallError");
+
+    traced("energy").toBe("1200/10000");
+  });
 });

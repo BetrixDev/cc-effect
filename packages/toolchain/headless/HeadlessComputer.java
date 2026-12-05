@@ -40,12 +40,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor | --peripherals] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor | --peripherals [more]] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
  * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --peripherals} attaches it plus
  * fakes on the other sides: a chest (left), a loopback modem (right), a speaker (back), a redstone
- * relay (bottom) and a disk drive (front). {@code --detach} removes the peripheral on a side at that
+ * relay (bottom) and a disk drive (front); {@code --peripherals more} attaches a printer (left), a
+ * command block (right), a neighbouring computer (back), a fluid tank (bottom) and an energy cell
+ * (front) instead. {@code --detach} removes the peripheral on a side at that
  * many ms of game time (counted like events). Main-thread methods run on a main thread ticked with
  * the game, as in Minecraft. {@code --http} enables the HTTP and
  * websocket APIs, allowed to reach the local network; {@code --http game} uses the game's default
@@ -405,6 +407,118 @@ public final class HeadlessComputer {
         }
     }
 
+    /**
+     * A printer with paper for one page: a 25x21 page, written at the cursor. {@code write},
+     * the cursor methods and {@code endPage} throw when no page is started, as in game.
+     */
+    public static final class Printer extends Fake {
+        private int paper = 1;
+        private int ink = 64;
+        private boolean started;
+        private int x = 1;
+        private int y = 1;
+
+        @Override public String getType() { return "printer"; }
+
+        private void check() throws LuaException { if (!started) throw new LuaException("Page not started"); }
+
+        @LuaFunction(mainThread = true)
+        public synchronized boolean newPage() {
+            if (paper == 0 || ink == 0) return false;
+            paper--;
+            ink--;
+            started = true;
+            x = 1;
+            y = 1;
+            return true;
+        }
+
+        @LuaFunction(mainThread = true)
+        public synchronized boolean endPage() throws LuaException {
+            check();
+            started = false;
+            return true;
+        }
+
+        @LuaFunction
+        public synchronized void write(IArguments args) throws LuaException {
+            check();
+            x += String.valueOf(args.get(0)).length();
+        }
+
+        @LuaFunction public synchronized Object[] getCursorPos() throws LuaException { check(); return new Object[] { x, y }; }
+        @LuaFunction public synchronized void setCursorPos(int x, int y) throws LuaException { check(); this.x = x; this.y = y; }
+        @LuaFunction public synchronized Object[] getPageSize() throws LuaException { check(); return new Object[] { 25, 21 }; }
+        @LuaFunction(mainThread = true) public synchronized void setPageTitle(Optional<String> title) throws LuaException { check(); }
+        @LuaFunction public synchronized int getInkLevel() { return ink; }
+        @LuaFunction public synchronized int getPaperLevel() { return paper; }
+    }
+
+    /** A command block: {@code say ...} succeeds; anything else fails with "Unknown command". */
+    public static final class CommandBlock extends Fake {
+        private String command = "";
+
+        @Override public String getType() { return "command"; }
+
+        @LuaFunction(mainThread = true) public synchronized String getCommand() { return command; }
+        @LuaFunction(mainThread = true) public synchronized void setCommand(String command) { this.command = command; }
+
+        @LuaFunction(mainThread = true)
+        public synchronized Object[] runCommand() {
+            return command.startsWith("say ") ? new Object[] { true } : new Object[] { false, "Unknown command" };
+        }
+    }
+
+    /** A neighbouring computer, #7, labelled {@code neighbour}, which starts off. */
+    public static final class Neighbour extends Fake {
+        private boolean on;
+
+        @Override public String getType() { return "computer"; }
+
+        @LuaFunction public int getID() { return 7; }
+        @LuaFunction public String getLabel() { return "neighbour"; }
+        @LuaFunction public synchronized boolean isOn() { return on; }
+        @LuaFunction public synchronized void turnOn() { on = true; }
+        @LuaFunction public synchronized void shutdown() { on = false; }
+        @LuaFunction public synchronized void reboot() { on = true; }
+    }
+
+    /** A fluid tank holding 4000 mB of water, in one tank. */
+    public static final class FluidTank extends Fake {
+        private int water = 4000;
+
+        @Override public String getType() { return "create:fluid_tank"; }
+        @Override public Set<String> getAdditionalTypes() { return Set.of("fluid_storage"); }
+
+        @LuaFunction(mainThread = true)
+        public synchronized Map<Integer, Map<String, Object>> tanks() {
+            return water == 0 ? Map.of() : Map.of(1, Map.of("name", "minecraft:water", "amount", water));
+        }
+
+        @LuaFunction(mainThread = true)
+        public synchronized int pushFluid(IComputerAccess computer, String toName, Optional<Integer> limit, Optional<String> fluid) throws LuaException {
+            var target = computer.getAvailablePeripheral(toName);
+            if (target == null) throw new LuaException("Target '" + toName + "' does not exist");
+            if (!(target instanceof FluidTank)) throw new LuaException("Target '" + toName + "' is not an tank");
+            if (fluid.isPresent() && !fluid.get().equals("minecraft:water")) return 0;
+            return Math.min(water, limit.orElse(Integer.MAX_VALUE));
+        }
+
+        @LuaFunction(mainThread = true)
+        public synchronized int pullFluid(IComputerAccess computer, String fromName, Optional<Integer> limit, Optional<String> fluid) throws LuaException {
+            return pushFluid(computer, fromName, limit, fluid);
+        }
+    }
+
+    /** An energy cell at 1200 of 10000 FE. */
+    public static final class EnergyCell extends Fake {
+        @Override public String getType() { return "thermal:energy_cell"; }
+        @Override public Set<String> getAdditionalTypes() { return Set.of("energy_storage"); }
+
+        @LuaFunction(mainThread = true) public int getEnergy() { return 1200; }
+        @LuaFunction(mainThread = true) public int getEnergyCapacity() { return 10_000; }
+    }
+
     private record Detach(long at, ComputerSide side) {}
 
     public static void main(String[] argv) throws Exception {
@@ -455,8 +569,11 @@ public final class HeadlessComputer {
         var fakes = new ArrayList<Fake>();
         if (monitor != null) computer.getEnvironment().setPeripheral(ComputerSide.TOP, monitor);
         if (peripherals) {
-            var sides = Map.of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
-                ComputerSide.BOTTOM, new Relay(), ComputerSide.FRONT, new Drive());
+            var sides = options.get("peripherals").equals("more")
+                ? Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Printer(), ComputerSide.RIGHT, new CommandBlock(),
+                    ComputerSide.BACK, new Neighbour(), ComputerSide.BOTTOM, new FluidTank(), ComputerSide.FRONT, new EnergyCell())
+                : Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
+                    ComputerSide.BOTTOM, new Relay(), ComputerSide.FRONT, new Drive());
             sides.forEach((side, fake) -> {
                 computer.getEnvironment().setPeripheral(side, fake);
                 fakes.add(fake);

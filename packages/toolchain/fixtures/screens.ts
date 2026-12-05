@@ -1,4 +1,4 @@
-import { CcRuntime, Peripheral, Term, monitorTerm } from "@cc-effect/cc";
+import { CcRuntime, Peripheral, Printer, Term, monitorTerm } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 
 const board = Effect.gen(function* () {
@@ -17,7 +17,7 @@ const board = Effect.gen(function* () {
 const program = Effect.gen(function* () {
   yield* board.pipe(Effect.provide(monitorTerm()));
 
-  yield* Peripheral.find(Peripheral.kind("printer", (device) => device)).pipe(
+  yield* Peripheral.find(Printer).pipe(
     Effect.catchTag("PeripheralNotFound", (e) => Effect.logWarning(`no ${e.type} attached`)),
   );
 
