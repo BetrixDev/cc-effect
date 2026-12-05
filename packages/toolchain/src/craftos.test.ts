@@ -30,7 +30,7 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
   });
 
   it("drives timers and CC events as Streams, and runs finalizers on terminate", async () => {
-    const run = await runFixture("events", { events: fixtureEvents });
+    const run = await runFixture("events", { events: fixtureEvents, ready: "started" });
 
     const screen = withoutTime(run.screen);
 

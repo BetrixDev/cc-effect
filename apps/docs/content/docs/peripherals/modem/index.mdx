@@ -1,0 +1,156 @@
+---
+title: Modem
+description: Send and receive messages between computers, with wired and wireless modems as typed Effect services.
+---
+
+A modem sends messages to other computers on numbered channels. `@cc-effect/cc` gives you a modem as a typed handle: incoming messages are a `Stream`, sending is an `Effect`, and opening and closing channels is handled for you.
+
+```ts
+import { CcRuntime, Modem, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const modem = yield* Peripheral.find(Modem);
+
+  yield* modem.transmit({ channel: 7, payload: { hello: "world" } });
+
+  yield* modem.messages(7).pipe(
+    Stream.runForEach((message) => Effect.log(`got ${textutils.serialise(message.payload)} on ${message.channel}`)),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+## Getting a modem
+
+There are two kinds of modem handle:
+
+| Kind         | Matches                      | Adds                                 |
+| ------------ | ---------------------------- | ------------------------------------ |
+| `Modem`      | Any modem, wired or wireless | `messages`, `transmit`, `isWireless` |
+| `WiredModem` | Only wired modems            | `remoteNames`, `localName`           |
+
+Look one up with the `Peripheral` functions:
+
+```ts
+const modem = yield* Peripheral.find(Modem); // the first modem attached, or PeripheralNotFound
+const all = yield* Peripheral.findAll(Modem); // every modem attached
+const back = yield* Peripheral.wrap(Modem, "back"); // the one on a side or network name
+```
+
+`Peripheral.wrap(WiredModem, name)` fails with `PeripheralTypeMismatch` if that modem is wireless.
+
+### As a service
+
+Most programs want "the modem" as a service, so the choice of modem is made once, when the program starts, and tests can swap in a double:
+
+```ts
+class Network extends Peripheral.Service<Network>()("Network", Modem) {}
+
+const program = Effect.gen(function* () {
+  const modem = yield* Network;
+  // ...
+});
+
+CcRuntime.runMain(program, { layer: Network.layer() }); // or Network.layer({ name: "back" })
+```
+
+## Receiving messages
+
+`modem.messages(channel)` is a `Stream` of every message that arrives on `channel`:
+
+```ts
+interface ModemMessage {
+  readonly channel: number;
+  readonly replyChannel: number;
+  readonly payload: unknown;
+  /** Blocks away; None when the sender is in another dimension, or across a wired network. */
+  readonly distance: Option.Option<number>;
+}
+```
+
+The channel is opened when the stream starts and closed when it ends. Several streams can listen on the same channel at once: it stays open until the last one ends. Each stream gets every message.
+
+```ts
+const firstAnswer = yield* modem.messages(8).pipe(Stream.runHead);
+```
+
+The payload is whatever the sender transmitted, so it's `unknown`. Check its shape, ideally with a `Schema`, before using it:
+
+```ts
+const Request = Schema.Struct({ item: Schema.String });
+
+yield* modem.messages(7).pipe(
+  Stream.mapEffect((message) => Schema.decodeUnknownEffect(Request)(message.payload).pipe(Effect.option)),
+  Stream.runForEach((request) => /* ... */),
+);
+```
+
+## Sending messages
+
+`modem.transmit` sends `payload` on `channel`. `replyChannel` tells the receiver where to answer, and defaults to `channel`:
+
+```ts
+yield* modem.transmit({ channel: 7, replyChannel: 8, payload: { item: "minecraft:oak_log" } });
+```
+
+A payload can be a string, number, boolean, or a table of those (objects and arrays). It is copied: functions and Effect values don't survive the trip.
+
+## Request and reply
+
+A common pattern: the server listens on a well-known channel and answers on each message's `replyChannel`, and each client listens on a channel of its own.
+
+```ts title="server"
+yield* modem.messages(7).pipe(
+  Stream.runForEach((message) =>
+    modem.transmit({ channel: message.replyChannel, payload: { count: countOf(message.payload) } }),
+  ),
+);
+```
+
+```ts title="client"
+const reply = os.getComputerID();
+
+const answer = yield* modem.messages(reply).pipe(
+  Stream.runHead,
+  Effect.timeout("5 seconds"),
+  Effect.forkChild({ startImmediately: true }), // listen before asking
+);
+
+yield* modem.transmit({ channel: 7, replyChannel: reply, payload: { item: "minecraft:oak_log" } });
+
+const message = yield* Fiber.join(answer);
+```
+
+<Callout title="Use RPC for anything bigger" type="idea">
+  Hand-rolled request/reply leaves message shapes, errors and timeouts to you. [RPC over modems](/docs/peripherals/modem/rpc) gives you a typed client from a schema, with typed errors and streams.
+</Callout>
+
+## Wired modems
+
+On a wired network, `WiredModem` also lists the peripherals the network shares:
+
+```ts
+const modem = yield* Peripheral.find(WiredModem);
+
+const names = yield* modem.remoteNames; // ["minecraft:chest_0", "monitor_1", ...]
+const local = yield* modem.localName; // Option: this computer's name on the network
+```
+
+Peripherals on the network are found by `Peripheral.find`, `findAll` and `wrap` like attached ones, so you rarely need `remoteNames` directly.
+
+## Errors
+
+| Error                | When                                                                        |
+| -------------------- | --------------------------------------------------------------------------- |
+| `ModemChannelError`  | A channel outside `0..65535`, or opening more than the 128 a modem can hold |
+| `PeripheralDetached` | The modem was removed while in use                                          |
+| `PeripheralNotFound` | `find` or `wrap` found no modem                                             |
+
+## Things to know
+
+- A modem doesn't receive its own transmissions.
+- Every computer listening on a channel gets every message on it: channels aren't private.
+- A wireless modem reaches a limited distance (further at higher altitude, and much further for an ender modem). `distance` is `None` for messages across a wired network or from another dimension.

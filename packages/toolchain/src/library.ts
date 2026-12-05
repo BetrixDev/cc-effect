@@ -93,20 +93,21 @@ const writeLibrary = (
   renameSync(work, dir);
 };
 
-const uiModules = (effectSrc: string) => {
-  const ui = join(effectSrc, "ui");
+const subpathModules = (effectSrc: string, folders: ReadonlyArray<string>) =>
+  folders.flatMap((folder) => {
+    const dir = join(effectSrc, folder);
 
-  return existsSync(ui)
-    ? readdirSync(ui)
-        .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
-        .map((file) => join(ui, file))
-    : [];
-};
+    return existsSync(dir)
+      ? readdirSync(dir)
+          .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
+          .map((file) => join(dir, file))
+      : [];
+  });
 
 /**
  * Compiles `effect` from its TypeScript source to Lua modules under `cacheDir`, once per `effect`
  * version and toolchain build, with the host-neutral `effect/ui` modules (not `ui/html` or
- * `ui/testing`), which `effect`'s index doesn't reach. TSTL diagnostics are returned, not thrown: most are about code CC
+ * `ui/testing`) and the `effect/rpc` modules, which `effect`'s index doesn't reach. TSTL diagnostics are returned, not thrown: most are about code CC
  * programs never reach (Node-only APIs); the list is kept in the library's `diagnostics.txt`.
  */
 export const compileEffect = (cacheDir: string) => {
@@ -122,7 +123,11 @@ export const compileEffect = (cacheDir: string) => {
       prepareEffectSource(join(dirname(effectPackageJson), "src"), join(src, "effect"));
 
       const program = ts.createProgram({
-        rootNames: [join(src, "effect", "index.ts"), ...uiModules(join(src, "effect")), languageExtensions],
+        rootNames: [
+          join(src, "effect", "index.ts"),
+          ...subpathModules(join(src, "effect"), ["ui", "rpc"]),
+          languageExtensions,
+        ],
         options: compilerOptions(src, join(work, "lua"), ["effect"]),
       });
 

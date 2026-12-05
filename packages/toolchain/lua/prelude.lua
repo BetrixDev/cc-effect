@@ -17,9 +17,11 @@ end
 local function toint32(x) x = math.floor(x) % 4294967296; if x >= 2147483648 then x = x - 4294967296 end; return x end
 
 __P = {}
-function __P.Object_create(_, proto)
+function __P.Object_create(_, proto, props)
   local o = {}
   if proto ~= nil then setmetatable(o, __P.asProto(proto)) end
+  -- Descriptors too: effect's Context overlays override Proto's `mapUnsafe` getter this way.
+  if props ~= nil then __P.Object_defineProperties(nil, o, props) end
   return o
 end
 function __P.Object_getPrototypeOf(_, o)

@@ -1,13 +1,22 @@
 import { join } from "node:path";
-import { describe, expect, it } from "@effect/vitest";
+import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { build } from "@cc-effect/toolchain";
 import { hasJdk, runOnCraftOS } from "@cc-effect/toolchain/craftos";
 
 describe.skipIf(!(await hasJdk()))("the storage example on a headless CC: Tweaked computer", () => {
-  it("shows item totals on the monitor and answers on its modem", async () => {
-    const { code } = build({ entry: join(import.meta.dirname, "..", "src", "main.ts") });
+  let code = "";
 
-    const run = await runOnCraftOS(code, { peripherals: true, tickMs: 5, until: "oak log", seconds: 20 });
+  beforeAll(() => {
+    code = build({ entry: join(import.meta.dirname, "..", "src", "main.ts") }).code;
+  });
+
+  it("shows item totals on the monitor and answers on its modem", async () => {
+    const run = await runOnCraftOS(code, {
+      peripherals: true,
+      tickMs: 5,
+      until: "diamond pickaxe",
+      seconds: 20,
+    });
 
     expect(run.ending, run.output).toBe("done");
 

@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { prepareSource } from "./prepass.ts";
 
@@ -35,6 +36,46 @@ describe("prepareSource", () => {
     expect(out).toContain('import * as Cause from "../Cause.ts"');
     expect(out).toContain('import { Effect } from "../index.ts"');
     expect(out).toContain('import * as T from "../testing/index.ts"');
+  });
+
+  it("names the class in a static field initialized from `this`", () => {
+    const out = prepareSource(
+      'export class ClientAbort extends Context.Service<ClientAbort, true>()("k") {\n  static annotation = this.context(true)\n}',
+      join(root, "rpc", "RpcSchema.ts"),
+      root,
+    );
+
+    expect(out).toContain("static annotation = ClientAbort.context(true)");
+  });
+
+  it("makes SchemaAST's copy clear fields changed to undefined", () => {
+    const effectSrc = join(dirname(createRequire(import.meta.url).resolve("effect/package.json")), "src");
+
+    const out = prepareSource(
+      readFileSync(join(effectSrc, "SchemaAST.ts"), "utf8"),
+      join(root, "SchemaAST.ts"),
+      root,
+    );
+
+    expect(out).toContain("if ((changes as any)[key] === clearedField) delete out[key]");
+    expect(out).toContain("copy(ast, { encoding: (undefined) ?? clearedField })");
+    expect(out).toContain("copyBody(ast, { encoding: encoding ?? clearedField })");
+    expect(out).toContain("return p.parser(absentAs(p.type), s.options)");
+    expect(out).toContain("const value = hasKey ? record[name] : absentAs(property.type)");
+    expect(out).toContain("function acceptsUndefined(ast: AST): boolean");
+  });
+
+  it("tells SchemaIssue issues apart by their ast, not their possibly undefined annotations", () => {
+    const effectSrc = join(dirname(createRequire(import.meta.url).resolve("effect/package.json")), "src");
+
+    const out = prepareSource(
+      readFileSync(join(effectSrc, "SchemaIssue.ts"), "utf8"),
+      join(root, "SchemaIssue.ts"),
+      root,
+    );
+
+    expect(out).toContain(': !("ast" in issue)');
+    expect(out).not.toContain(': "annotations" in issue');
   });
 
   it("exports private bindings of modules over the local limit", () => {

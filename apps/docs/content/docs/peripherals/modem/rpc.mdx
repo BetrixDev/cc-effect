@@ -1,0 +1,166 @@
+---
+title: RPC over modems
+description: Call typed functions on another computer with Effect RPC, carried by modems.
+---
+
+`effect` ships an RPC framework, `effect/rpc`. You describe an API once, with schemas. A server implements it, and every other computer gets a typed client: arguments and results are checked, errors arrive as typed failures, and results can stream. `ModemRpc` in `@cc-effect/cc` carries those calls between computers over modems, wired or wireless.
+
+This page builds a storage server: a computer with chests that answers "how many of this item?" and "list everything" for the rest of the base. The full program is `examples/modem-rpc` in the repository.
+
+## Define the API [#define]
+
+The API is a group of `Rpc`s, put in its own module and imported by both the server and the clients:
+
+```ts title="StorageRpcs.ts"
+import * as Schema from "effect/Schema";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+
+export class ItemNotFound extends Schema.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
+  "ItemNotFound",
+  { item: Schema.String },
+) {}
+
+export const StorageRpcs = RpcGroup.make(
+  Rpc.make("Count", {
+    payload: { item: Schema.String },
+    success: Schema.Int,
+    error: ItemNotFound,
+  }),
+  Rpc.make("List", {
+    success: Schema.Struct({ name: Schema.String, count: Schema.Int }),
+    stream: true,
+  }),
+);
+```
+
+- `payload` is what the caller sends, `success` what comes back, `error` the typed failures.
+- `stream: true` makes the result a `Stream` of `success` values, sent as they're produced.
+
+<Callout title="Two rules for RPC code on CC" type="warn">
+
+Import `effect/rpc` by module (`effect/rpc/RpcClient`, `effect/rpc/RpcGroup`, ...), not from `effect/rpc`.
+
+Make a group with `const Group = RpcGroup.make(...)`, not `class Group extends RpcGroup.make(...)`. A group is a function with fields, which a class can't extend once compiled to Lua.
+
+</Callout>
+
+## Serve it [#serve]
+
+The server implements each `Rpc` as an `Effect`, or a `Stream` for streaming ones, and serves them on a channel:
+
+```ts title="server"
+import { CcRuntime, Inventory, Modem, ModemRpc, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as RpcServer from "effect/rpc/RpcServer";
+import { ItemNotFound, StorageRpcs } from "./StorageRpcs.ts";
+
+class Network extends Peripheral.Service<Network>()("Network", Modem) {}
+
+const stacks = Effect.gen(function* () {
+  const inventories = yield* Peripheral.findAll(Inventory);
+  const lists = yield* Effect.forEach(inventories, (inventory) => inventory.list);
+
+  return lists.flat();
+}).pipe(Effect.orDie);
+
+const Handlers = StorageRpcs.toLayer(
+  Effect.succeed(
+    StorageRpcs.of({
+      Count: ({ item }) =>
+        Effect.gen(function* () {
+          const all = yield* stacks;
+          const count = all.filter((stack) => stack.name === item).reduce((sum, stack) => sum + stack.count, 0);
+
+          return count > 0 ? count : yield* new ItemNotFound({ item });
+        }),
+      List: () =>
+        Stream.unwrap(Effect.map(stacks, Stream.fromIterable)).pipe(
+          Stream.map((stack) => ({ name: stack.name, count: stack.count })),
+        ),
+    }),
+  ),
+);
+
+const Server = RpcServer.layer(StorageRpcs).pipe(
+  Layer.provide(Handlers),
+  Layer.provide(ModemRpc.layerServer({ modem: Network, channel: 100 })),
+);
+
+CcRuntime.runMain(Layer.launch(Server), { layer: Network.layer() });
+```
+
+`ModemRpc.layerServer` provides the transport that `RpcServer.layer` needs. `modem` is any `Effect` that gives a `Modem`: a [`Peripheral.Service`](/docs/peripherals/modem#as-a-service) like `Network`, or `Peripheral.find(Modem)`.
+
+## Call it [#call]
+
+On any other computer, `RpcClient.make` turns the group into a client with one method per `Rpc`:
+
+```ts title="client"
+import { CcRuntime, Modem, ModemRpc, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as RpcClient from "effect/rpc/RpcClient";
+import { StorageRpcs } from "./StorageRpcs.ts";
+
+class Network extends Peripheral.Service<Network>()("Network", Modem) {}
+
+const program = Effect.gen(function* () {
+  const storage = yield* RpcClient.make(StorageRpcs);
+
+  const logs = yield* storage.Count({ item: "minecraft:oak_log" });
+
+  yield* Effect.log(`oak logs: ${logs}`);
+
+  yield* storage.List().pipe(Stream.runForEach((stack) => Effect.log(`${stack.name} x${stack.count}`)));
+}).pipe(Effect.scoped, Effect.provide(ModemRpc.layerClient({ modem: Network, channel: 100 })));
+
+CcRuntime.runMain(program, { layer: Network.layer() });
+```
+
+`storage.Count` returns `Effect<number, ItemNotFound | RpcClientError>`, and `storage.List()` a `Stream`. Handle the typed error like any other:
+
+```ts
+const dirt = yield* storage.Count({ item: "minecraft:dirt" }).pipe(
+  Effect.catchTag("ItemNotFound", () => Effect.succeed(0)),
+);
+```
+
+### Timeouts
+
+A modem has no connections, so a call to a server that isn't running waits forever. Put a timeout on calls:
+
+```ts
+const logs = yield* storage.Count({ item: "minecraft:oak_log" }).pipe(Effect.timeout("5 seconds"));
+```
+
+## Channels [#channels]
+
+- **The server** listens on `channel`.
+- **Each client** listens on its own reply channel, `replyChannel`, which defaults to the computer's id. Requests carry it as the modem's reply channel, and the server answers there.
+
+```ts
+ModemRpc.layerClient({ modem: Network, channel: 100, replyChannel: 4000 });
+```
+
+<Callout title="One service per channel" type="warn">
+  Every server listening on a channel answers its requests, so two servers on one channel both answer. Give
+  each service its own channel, and run one client per reply channel: request ids are only unique within a
+  client.
+</Callout>
+
+## On the wire [#wire]
+
+Each transmission's payload is `{ effectRpc: "<json>" }`, the JSON being one RPC message as `RpcSerialization.json` writes it. Other traffic on the same channels is ignored, so RPC can share a channel with plain modem messages.
+
+## Limits [#limits]
+
+- **No disconnects.** A modem has no connections, so the server never sees a client leave.
+- **No backpressure on streams.** Chunks aren't acknowledged, so a fast stream isn't slowed down for a slow client.
+- **Server and clients on different computers.** A modem doesn't receive its own transmissions, so in a world the server and its clients must be different computers.
+
+## Lower level [#protocols]
+
+`ModemRpc.makeServerProtocol(modem, channel)` and `ModemRpc.makeClientProtocol(modem, { channel, replyChannel })` build the `RpcServer.Protocol` and `RpcClient.Protocol` services directly, for when you already have a `Modem` in hand and want to provide them yourself.

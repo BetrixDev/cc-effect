@@ -30,6 +30,16 @@ do
     prototype = {},
   }
   String = String or { prototype = {} }
+  Boolean = Boolean or { prototype = {} }
+  -- As values, callable (TSTL lowers only direct calls): `SchemaGetter.Number()` is
+  -- `transform(globalThis.Number)`, and `globalThis.String(x)` compiles to `_G:String(x)`. TSTL
+  -- passes a leading self, so __call gets (table, self, value).
+  local function callable(t, convert)
+    if getmetatable(t) == nil then setmetatable(t, { __call = function(_, _, v) return convert(v) end }) end
+  end
+  callable(Number, l.__TS__Number)
+  callable(String, tostring)
+  callable(Boolean, function(v) return not (v == nil or v == false or v == 0 or v == "" or v ~= v) end)
   console = console or {
     log = function(_, ...) print(...) end, info = function(_, ...) print(...) end,
     warn = function(_, ...) print("WARN", ...) end, error = function(_, ...) print("ERROR", ...) end,

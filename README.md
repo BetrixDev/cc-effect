@@ -24,13 +24,14 @@ restarts the program, and logs and errors stream back to your terminal.
 | `packages/relay-core`     | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
 | `packages/agent`          | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
 | `packages/toolchain`      | build  | Compiles programs on the real `effect` to one Lua file; off-game emulator       |
-| `packages/cc`             | Lua    | CC as Effect services (`Term`, typed peripherals, events as Streams, `runMain`) |
+| `packages/cc`             | Lua    | CC as Effect services (`Term`, peripherals, events, `runMain`, `ModemRpc`)      |
 | `packages/ui`             | Lua    | `effect/ui` on the screen or a monitor: elements, layout, touch (`docs/ui.md`)  |
 | `packages/tstl-plugin`    | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
 | `packages/tsconfig`       | config | `base` (max strict), `node`, `worker`, `lua`                                    |
 | `examples/hello`          | Lua    | Smallest program                                                                |
 | `examples/dashboard`      | Lua    | An `effect/ui` dashboard on a monitor (or the screen), with a ticking clock     |
 | `examples/storage`        | Lua    | Item totals across inventories on a monitor; answers counts over a modem        |
+| `examples/modem-rpc`      | Lua    | A storage server and its client over a modem, with `effect/rpc` and `ModemRpc`  |
 | `spikes/effect-on-cobalt` | Lua    | Spike: the real `effect` compiled to Lua, running on Cobalt (see its README)    |
 
 ## Commands

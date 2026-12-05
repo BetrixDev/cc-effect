@@ -1,5 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 110,
-  "ignorePatterns": ["**/dist/**", "**/src/generated/**", "bun.lock", "spikes/**"]
+  "ignorePatterns": ["**/dist/**", "**/src/generated/**", "bun.lock", "spikes/**"],
+  "overrides": [
+    {
+      "files": ["**/*.md", "**/*.mdx"],
+      "options": { "embeddedLanguageFormatting": "off" }
+    }
+  ]
 }

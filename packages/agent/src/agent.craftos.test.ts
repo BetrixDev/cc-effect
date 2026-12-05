@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { describe, expect, it } from "@effect/vitest";
+import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { build } from "@cc-effect/toolchain";
 import { hasJdk, runOnCraftOS } from "@cc-effect/toolchain/craftos";
 import { WebSocketServer } from "ws";
@@ -110,8 +110,14 @@ const devServer = async (program: string, pushes: number) => {
 };
 
 describe.skipIf(!(await hasJdk()))("agent.lua on a headless CC: Tweaked computer", () => {
+  let tickerCode = "";
+
+  beforeAll(() => {
+    tickerCode = build({ entry: ticker }).code;
+  });
+
   it("installs itself, receives a program, runs it and forwards Effect.log", async () => {
-    const dev = await devServer(build({ entry: ticker }).code, 1);
+    const dev = await devServer(tickerCode, 1);
 
     try {
       const run = await runOnCraftOS(dev.agent, { http: true, tickMs: 5, seconds: 20 });
@@ -141,7 +147,7 @@ describe.skipIf(!(await hasJdk()))("agent.lua on a headless CC: Tweaked computer
   });
 
   it("restarts a running program when a new version is pushed", async () => {
-    const dev = await devServer(build({ entry: ticker }).code, 2);
+    const dev = await devServer(tickerCode, 2);
 
     try {
       const run = await runOnCraftOS(dev.agent, { http: true, tickMs: 5, seconds: 20 });

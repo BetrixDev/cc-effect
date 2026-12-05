@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { describe, expect, it } from "@effect/vitest";
+import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { build } from "@cc-effect/toolchain";
 import { hasJdk, runOnCraftOS } from "@cc-effect/toolchain/craftos";
 
@@ -8,10 +8,17 @@ const fixture = (name: string) => join(import.meta.dirname, "..", "fixtures", `$
 const touch = (at: number, x: number, y: number) => ({ at, event: ["monitor_touch", "top", x, y] as const });
 
 describe.skipIf(!(await hasJdk()))("@cc-effect/ui on a headless CC: Tweaked computer", () => {
-  it("lays out a component on a monitor and runs touches through update", async () => {
-    const { code } = build({ entry: fixture("panel") });
+  let panelCode = "";
+  let clockCode = "";
 
-    const run = await runOnCraftOS(code, {
+  beforeAll(() => {
+    panelCode = build({ entry: fixture("panel") }).code;
+
+    clockCode = build({ entry: fixture("clock") }).code;
+  });
+
+  it("lays out a component on a monitor and runs touches through update", async () => {
+    const run = await runOnCraftOS(panelCode, {
       monitor: true,
       tickMs: 5,
       seconds: 3,
@@ -37,9 +44,7 @@ describe.skipIf(!(await hasJdk()))("@cc-effect/ui on a headless CC: Tweaked comp
   });
 
   it("runs a component's subscriptions", async () => {
-    const { code } = build({ entry: fixture("clock") });
-
-    const run = await runOnCraftOS(code, { tickMs: 5, seconds: 3, until: "Ticks: 3" });
+    const run = await runOnCraftOS(clockCode, { tickMs: 5, seconds: 3, until: "Ticks: 3" });
 
     expect(run.ending).toBe("done");
     expect(run.screen[0]).toBe("Ticks: 3");
