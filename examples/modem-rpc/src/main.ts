@@ -59,6 +59,7 @@ const client = Effect.gen(function* () {
     );
 
   yield* count("oak_log");
+
   yield* count("dirt");
 
   yield* storage.List().pipe(Stream.runForEach((stack) => Effect.log(`List ${stack.name} x${stack.count}`)));
@@ -76,7 +77,9 @@ const client = Effect.gen(function* () {
 const role = settings.get("modem-rpc.role") as unknown;
 
 const program = Effect.andThen(
-  Effect.log(`role: ${role === "server" || role === "client" ? role : "server and client (modem-rpc.role not set)"}`),
+  Effect.log(
+    `role: ${role === "server" || role === "client" ? role : "server and client (modem-rpc.role not set)"}`,
+  ),
   role === "server"
     ? Effect.andThen(Effect.log(`serving storage on channel ${CHANNEL}`), Layer.launch(Server))
     : role === "client"

@@ -1,0 +1,244 @@
+/* Docs homepage hero: three.js stage, code panel and hotbar. Prefix: hb- */
+
+.hb-hero {
+  --cc-white: #f0f0f0;
+  --cc-yellow: #dede6c;
+  --cc-lime: #7fcc19;
+  --cc-gray: #4c4c4c;
+  --cc-lightgray: #999999;
+  --cc-red: #cc4c4c;
+  --cc-green: #57a64e;
+  --cc-blue: #3366cc;
+  --cc-lightblue: #99b2f2;
+  --cc-purple: #b266e5;
+  --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  position: relative;
+  height: 100dvh;
+  margin-top: -3.5rem; /* sit under the transparent nav */
+  padding-top: 3.5rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  color: #e8eaee;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 58%, rgb(127 204 25 / 0.08), transparent 70%),
+    radial-gradient(ellipse 90% 70% at 50% 60%, rgb(80 90 120 / 0.22), transparent 75%), #0b0c0f;
+}
+
+/* ---------- headline ---------- */
+
+.hb-head {
+  text-align: center;
+  padding: clamp(0.75rem, 3vh, 2.5rem) 1.25rem 0;
+  position: relative;
+  z-index: 2;
+}
+.hb-title {
+  font-size: clamp(1.6rem, 2.6vh + 1.6vw, 3.4rem);
+  line-height: 1.08;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.hb-ctas {
+  margin-top: clamp(0.75rem, 2.2vh, 1.5rem);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.hb-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 1.1rem;
+  border-radius: 0.5rem;
+  background: #f0f0f0;
+  color: #0b0c0f;
+  font-weight: 600;
+  font-size: 0.925rem;
+  transition: background-color 150ms ease;
+}
+.hb-btn:hover {
+  background: #fff;
+}
+
+/* ---------- stage (three.js canvas + HTML overlay) ---------- */
+
+.hb-stage {
+  position: relative;
+  container-type: size;
+  min-height: 0;
+}
+.hb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hb-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* code panel: left of the computer, or above it in portrait */
+.hb-panel-pos {
+  position: absolute;
+  top: 50%;
+  left: max(1rem, 50cqw - 33rem);
+  transform: translateY(-50%);
+  width: min(48cqw, 30rem);
+}
+@container (aspect-ratio < 1) {
+  .hb-panel-pos {
+    top: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94cqw, 30rem);
+  }
+  .hb-panel {
+    font-size: 9.5px !important;
+  }
+}
+.hb-panel {
+  border-radius: 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(18 19 23 / 0.86);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 20px 60px -20px rgb(0 0 0 / 0.8);
+  font-family: var(--mono);
+  font-size: clamp(8.5px, 2cqh, 12.5px);
+  line-height: 1.6;
+  overflow: hidden;
+}
+.hb-panel-tab {
+  padding: 0.45em 0.9em;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  color: #a3a8b3;
+  font-size: 0.92em;
+}
+.hb-code {
+  padding: 0.6em 0;
+  color: #d4d7de;
+}
+.hb-line {
+  white-space: pre;
+  padding: 0 0.9em;
+}
+.hb-k {
+  color: #c792ea;
+}
+.hb-f {
+  color: #82aaff;
+}
+.hb-s {
+  color: #c3e88d;
+}
+.hb-n {
+  color: #f78c6c;
+}
+.hb-c {
+  color: #6b7080;
+}
+
+/* ---------- caption + hotbar ---------- */
+
+.hb-foot {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 2.4rem;
+  padding: 0 1rem clamp(1rem, 3.5vh, 2.25rem);
+}
+.hb-caption {
+  min-height: 1.5em;
+  color: #c3c7d0;
+  font-size: clamp(0.9rem, 0.5vh + 0.55vw, 1.05rem);
+  text-align: center;
+  text-wrap: balance;
+}
+.hb-bar {
+  --slot: clamp(40px, 6.2vh, 52px);
+  --gap: 4px;
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  padding: 4px;
+  background: rgb(14 15 18 / 0.9);
+  border: 2px solid #2b2e35;
+  box-shadow: inset 0 0 0 2px #17191d;
+}
+.hb-slot {
+  position: relative;
+  width: var(--slot);
+  height: var(--slot);
+  border: 2px solid #33363e;
+  background: #17191d;
+  box-shadow: inset 2px 2px 0 rgb(0 0 0 / 0.35);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.hb-slot:focus-visible {
+  outline: 2px solid var(--cc-lightblue);
+  outline-offset: 2px;
+}
+.hb-icon {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.hb-icon {
+  width: 62%;
+  height: 62%;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+.hb-key {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #6b7080;
+}
+.hb-sel {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: calc(var(--slot) + 4px);
+  height: calc(var(--slot) + 4px);
+  border: 3px solid #f0f0f0;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
+  pointer-events: none;
+}
+.hb-sel-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 8px;
+  white-space: nowrap;
+  background: rgb(14 15 18 / 0.92);
+  border: 1px solid #2b2e35;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #e8eaee;
+}
+.hb-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--cc-lime);
+  transform-origin: left center;
+  transform: scaleX(0);
+}

@@ -34,14 +34,12 @@ const speakerChecks = Effect.gen(function* () {
   const retried = Effect.forEach(
     Array.from({ length: 20 }, (_, i) => i),
     (i) =>
-      speaker
-        .playNote({ instrument: "bell", pitch: i })
-        .pipe(
-          Effect.retry({
-            while: (error) => error._tag === "SpeakerBusy",
-            schedule: Schedule.spaced("50 millis"),
-          }),
-        ),
+      speaker.playNote({ instrument: "bell", pitch: i }).pipe(
+        Effect.retry({
+          while: (error) => error._tag === "SpeakerBusy",
+          schedule: Schedule.spaced("50 millis"),
+        }),
+      ),
     { concurrency: "unbounded", discard: true },
   );
 
