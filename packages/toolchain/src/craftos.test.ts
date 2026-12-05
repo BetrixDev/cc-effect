@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { build } from "./build.ts";
 import { hasJdk, runOnCraftOS } from "./craftos.ts";
 import { fixtureEvents } from "./test/fixtureEvents.ts";
+import { spikeDetaches, spikeEvents } from "./test/spikeEvents.ts";
 
 const fixtures = join(import.meta.dirname, "..", "fixtures");
 
@@ -51,5 +52,55 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
 
     expect(run.ending).toBe("done");
     expect(run.screen.slice(0, 2)).toStrictEqual(["Count: 3", " Add one"]);
+  });
+
+  it("records CC's peripheral behaviour: bare main-thread calls lose events, Raw.call doesn't, detach returns nil", async () => {
+    const run = await runFixture("peripherals-spike", {
+      peripherals: true,
+      events: spikeEvents,
+      detach: spikeDetaches,
+      ready: "spike ready",
+      seconds: 30,
+    });
+
+    const trace = run.output.split(/\r?\n/u);
+    const line = (label: string) => trace.find((l) => l.startsWith(`${label}: `))?.slice(label.length + 2);
+    const traced = (label: string) => expect(line(label), run.output);
+
+    traced("chest.size").toBe("ok 27");
+
+    traced("chest.getItemDetail(2)").toBe("ok nil");
+
+    traced("chest.getItemDetail(99)").toBe("error Slot out of range (expected between 1 and 27)");
+
+    traced("modem_message").toBe('{"modem_message","right",5,6,{hello="world",},0,}');
+
+    traced("speaker.playNote").toMatch(/^first refused after (8|9|[1-3]\d) notes$/u);
+
+    traced("speaker.playAudio x2").toBe("ok true,false");
+
+    traced("relay.getInput(top) after setOutput").toBe("ok true");
+
+    traced("drive.getMountPath").toBe('ok "disk"');
+
+    traced("chars received").toBe("idle 17/17, during bare main-thread calls 0/17, during Raw.call ones 17/17");
+
+    traced("300 ms timer due during bare main-thread calls fired").toBe("false");
+
+    traced("300 ms timer due during Raw.call main-thread calls fired").toBe("true");
+
+    traced("chest.getItemDetail x27 (ticks)").toMatch(/^sequential (2[7-9]|3\d), concurrent [12]$/u);
+
+    traced("chest.pushItems(left, 1, 0) while left detaches").toBe("ok 0 -> ok nil (was present)");
+
+    traced("drive.getDiskID() while front detaches").toBe("ok 3 -> ok nil (was present)");
+
+    traced("after detach, peripheral.call(left, size)").toBe("ok nil");
+
+    traced("Raw.call(sleep(0.1)) in a generator body").toBe("ok slept");
+
+    traced("sleep(0.1) in a generator body").toBe("starting");
+
+    expect(run.screen).toContain("exit code 1");
   });
 });

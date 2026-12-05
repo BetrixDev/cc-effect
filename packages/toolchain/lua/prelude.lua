@@ -72,10 +72,18 @@ BigInt = function(_, x) return math.floor(tonumber(x)) end
 --                             never hits "Too long without yielding" and events keep flowing.
 --   other events           -> listeners on __cc (an EventTarget: Stream.fromEventListener works).
 --                             An unhandled "terminate" ends the program, as os.pullEvent would.
+--   __cc:run(fn, ok, fail) -> runs fn in its own coroutine, so CC calls that yield inside it
+--                             (main-thread peripheral methods, sleep, http) wait for their events
+--                             without stopping the loop. Like CC's parallel API, the coroutine is
+--                             resumed with every event matching what it yielded for (and with
+--                             "terminate"), after the event's listeners ran. ok gets fn's first
+--                             return value, fail its error. Returns a function that abandons the
+--                             job: fn never resumes and neither callback is called.
 do
   local SLICE_MS, YIELD_EVENT = 50, "cc_effect_yield"
   local byTimerId, live = {}, 0
   local queue, qhead, qtail = {}, 1, 0
+  local jobs = {}
   local listeners = {}
   local function now() return os.epoch("utc") end
 
@@ -106,6 +114,36 @@ do
   function __cc:removeEventListener(name, fn)
     local list = listeners[name]; if not list then return end
     for i = #list, 1, -1 do if list[i] == fn then table.remove(list, i); return end end
+  end
+
+  local function stop(job)
+    job.finished = true
+    for i = #jobs, 1, -1 do
+      if jobs[i] == job then table.remove(jobs, i); live = live - 1; return end
+    end
+  end
+  local function step(job, ...)
+    local ok, result = coroutine.resume(job.co, ...)
+    if coroutine.status(job.co) == "dead" then
+      stop(job)
+      if ok then job.ok(nil, result) else job.fail(nil, result) end
+    elseif ok then
+      job.filter = result
+    end
+  end
+  function __cc:run(fn, ok, fail)
+    local job = { co = coroutine.create(fn), ok = ok, fail = fail }
+    step(job)
+    if not job.finished then jobs[#jobs + 1] = job; live = live + 1 end
+    return function() if not job.finished then stop(job) end end
+  end
+  local function resumeJobs(ev)
+    if #jobs == 0 then return end
+    for _, job in ipairs({ table.unpack(jobs) }) do
+      if not job.finished and (job.filter == nil or job.filter == ev[1] or ev[1] == "terminate") then
+        step(job, table.unpack(ev, 1, ev.n))
+      end
+    end
   end
 
   local function fire(t)
@@ -142,6 +180,7 @@ do
       if ev[1] == YIELD_EVENT then yieldQueued = false
       elseif ev[1] == "timer" and byTimerId[ev[2]] then fire(byTimerId[ev[2]])
       else dispatch(ev) end
+      resumeJobs(ev)
     end
   end
 end

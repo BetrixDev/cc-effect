@@ -1,6 +1,10 @@
 import dan200.computercraft.api.filesystem.Mount;
 import dan200.computercraft.api.filesystem.WritableMount;
+import dan200.computercraft.api.lua.IArguments;
+import dan200.computercraft.api.lua.LuaException;
 import dan200.computercraft.api.lua.LuaFunction;
+import dan200.computercraft.api.lua.LuaTable;
+import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.core.ComputerContext;
 import dan200.computercraft.core.apis.TermMethods;
@@ -9,6 +13,7 @@ import dan200.computercraft.core.computer.Computer;
 import dan200.computercraft.core.computer.ComputerEnvironment;
 import dan200.computercraft.core.computer.ComputerSide;
 import dan200.computercraft.core.computer.GlobalEnvironment;
+import dan200.computercraft.core.computer.mainthread.MainThread;
 import dan200.computercraft.core.filesystem.JarMount;
 import dan200.computercraft.core.filesystem.WritableFileMount;
 import dan200.computercraft.core.metrics.MetricsObserver;
@@ -21,7 +26,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Runs a Lua program on a real CC: Tweaked computer without Minecraft: CC's own core library, BIOS,
@@ -29,10 +40,14 @@ import java.util.List;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor | --peripherals] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
- * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --http} enables the HTTP and
+ * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --peripherals} attaches it plus
+ * fakes on the other sides: a chest (left), a loopback modem (right), a speaker (back), a redstone
+ * relay (bottom) and a disk drive (front). {@code --detach} removes the peripheral on a side at that
+ * many ms of game time (counted like events). Main-thread methods run on a main thread ticked with
+ * the game, as in Minecraft. {@code --http} enables the HTTP and
  * websocket APIs, allowed to reach the local network; {@code --http game} uses the game's default
  * rules instead (public addresses only). With {@code --ready}, event times count from the tick the
  * text first shows on the screen or monitor (so a program that is slow to start misses none);
@@ -70,6 +85,318 @@ public final class HeadlessComputer {
         public double getTextScale() { return scale; }
     }
 
+    /** A peripheral that remembers the computers it is attached to, to queue events on them. */
+    public abstract static class Fake implements IPeripheral {
+        protected final List<IComputerAccess> computers = new CopyOnWriteArrayList<>();
+
+        @Override public void attach(IComputerAccess computer) { computers.add(computer); }
+        @Override public void detach(IComputerAccess computer) { computers.remove(computer); }
+        @Override public boolean equals(IPeripheral other) { return other == this; }
+
+        protected void queueOwn(String event, Object... args) {
+            for (var computer : computers) {
+                var full = new Object[args.length + 1];
+                full[0] = computer.getAttachmentName();
+                System.arraycopy(args, 0, full, 1, args.length);
+                computer.queueEvent(event, full);
+            }
+        }
+
+        /** Called on the main thread, once per game tick, before the computer's tick. */
+        synchronized void tick(long gameMs) {}
+    }
+
+    /**
+     * A 27-slot chest ({@code minecraft:chest}, also {@code inventory}) whose methods run on the main
+     * thread, like a generic inventory in game. Holds cobblestone, a pickaxe and logs.
+     */
+    public static final class Chest extends Fake {
+        private static final int SIZE = 27;
+        private final Map<Integer, Object[]> slots = new TreeMap<>();
+
+        Chest() {
+            slots.put(1, new Object[] { "minecraft:cobblestone", 64 });
+            slots.put(5, new Object[] { "minecraft:diamond_pickaxe", 1 });
+            slots.put(6, new Object[] { "minecraft:oak_log", 12 });
+        }
+
+        @Override public String getType() { return "minecraft:chest"; }
+        @Override public Set<String> getAdditionalTypes() { return Set.of("inventory"); }
+
+        private static void checkSlot(int slot) throws LuaException {
+            if (slot < 1 || slot > SIZE) throw new LuaException("Slot out of range (expected between 1 and " + SIZE + ")");
+        }
+
+        @LuaFunction(mainThread = true)
+        public synchronized int size() { return SIZE; }
+
+        @LuaFunction(mainThread = true)
+        public synchronized Map<Integer, Map<String, Object>> list() {
+            var result = new LinkedHashMap<Integer, Map<String, Object>>();
+            slots.forEach((slot, stack) -> result.put(slot, Map.of("name", stack[0], "count", stack[1])));
+            return result;
+        }
+
+        @LuaFunction(mainThread = true)
+        public synchronized Map<String, Object> getItemDetail(int slot) throws LuaException {
+            checkSlot(slot);
+            var stack = slots.get(slot);
+            if (stack == null) return null;
+            var name = (String) stack[0];
+            var detail = new LinkedHashMap<String, Object>();
+            detail.put("name", name);
+            detail.put("count", stack[1]);
+            detail.put("displayName", name.substring(name.indexOf(':') + 1).replace('_', ' '));
+            detail.put("maxCount", name.endsWith("pickaxe") ? 1 : 64);
+            detail.put("tags", name.endsWith("log") ? Map.of("minecraft:logs", true) : Map.of());
+            if (name.endsWith("pickaxe")) {
+                detail.put("damage", 10);
+                detail.put("maxDamage", 1561);
+                detail.put("durability", 1 - 10 / 1561.0);
+            }
+            return detail;
+        }
+
+        @LuaFunction(mainThread = true)
+        public synchronized int getItemLimit(int slot) throws LuaException {
+            checkSlot(slot);
+            return 64;
+        }
+
+        @LuaFunction(mainThread = true)
+        public int pushItems(IComputerAccess computer, String toName, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot) throws LuaException {
+            return move(this, target(computer, toName), fromSlot, limit.orElse(64), toSlot);
+        }
+
+        @LuaFunction(mainThread = true)
+        public int pullItems(IComputerAccess computer, String fromName, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot) throws LuaException {
+            return move(target(computer, fromName), this, fromSlot, limit.orElse(64), toSlot);
+        }
+
+        private static Chest target(IComputerAccess computer, String name) throws LuaException {
+            var found = computer.getAvailablePeripheral(name);
+            if (found == null) throw new LuaException("Target '" + name + "' does not exist");
+            if (!(found instanceof Chest chest)) throw new LuaException("Target '" + name + "' is not an inventory");
+            return chest;
+        }
+
+        private static int move(Chest from, Chest to, int fromSlot, int limit, Optional<Integer> toSlot) throws LuaException {
+            synchronized (HeadlessComputer.class) {
+                checkSlot(fromSlot);
+                var stack = from.slots.get(fromSlot);
+                if (stack == null || limit <= 0) return 0;
+                var slot = toSlot.orElse(-1);
+                if (slot == -1) {
+                    for (var i = 1; i <= SIZE && slot == -1; i++) {
+                        var there = to.slots.get(i);
+                        if (there != null && there[0].equals(stack[0]) && (int) there[1] < 64) slot = i;
+                    }
+                    for (var i = 1; i <= SIZE && slot == -1; i++) if (to.slots.get(i) == null) slot = i;
+                    if (slot == -1) return 0;
+                }
+                checkSlot(slot);
+                var there = to.slots.get(slot);
+                if (there != null && !there[0].equals(stack[0])) return 0;
+                var moved = Math.min(Math.min(limit, (int) stack[1]), 64 - (there == null ? 0 : (int) there[1]));
+                if (moved <= 0) return 0;
+                to.slots.put(slot, new Object[] { stack[0], (there == null ? 0 : (int) there[1]) + moved });
+                var left = (int) stack[1] - moved;
+                if (left == 0) from.slots.remove(fromSlot); else from.slots.put(fromSlot, new Object[] { stack[0], left });
+                return moved;
+            }
+        }
+    }
+
+    /** A wireless modem that hears its own transmissions: {@code transmit} on an open channel queues {@code modem_message}. */
+    public static final class Modem extends Fake {
+        private final Set<Integer> open = new java.util.HashSet<>();
+
+        @Override public String getType() { return "modem"; }
+
+        private static int channel(int channel) throws LuaException {
+            if (channel < 0 || channel > 65535) throw new LuaException("Expected number in range 0-65535");
+            return channel;
+        }
+
+        @LuaFunction
+        public synchronized void open(int channel) throws LuaException {
+            channel(channel);
+            if (!open.contains(channel) && open.size() >= 128) throw new LuaException("Too many open channels");
+            open.add(channel);
+        }
+
+        @LuaFunction public synchronized boolean isOpen(int channel) throws LuaException { return open.contains(channel(channel)); }
+        @LuaFunction public synchronized void close(int channel) throws LuaException { open.remove(channel(channel)); }
+        @LuaFunction public synchronized void closeAll() { open.clear(); }
+        @LuaFunction public boolean isWireless() { return true; }
+
+        @LuaFunction
+        public synchronized void transmit(IArguments args) throws LuaException {
+            var channel = channel(args.getInt(0));
+            var replyChannel = channel(args.getInt(1));
+            var payload = args.get(2);
+            if (open.contains(channel)) queueOwn("modem_message", channel, replyChannel, payload, 0);
+        }
+    }
+
+    /**
+     * A speaker: at most 8 notes and one sound a tick, and an audio buffer that takes one call at a
+     * time, emptying (with {@code speaker_audio_empty}) once its samples' play time has passed.
+     */
+    public static final class Speaker extends Fake {
+        private static final Set<String> INSTRUMENTS = Set.of("harp", "basedrum", "snare", "hat", "bass", "flute", "bell",
+            "guitar", "chime", "xylophone", "iron_xylophone", "cow_bell", "didgeridoo", "bit", "banjo", "pling");
+        private int notes;
+        private boolean sound;
+        private long now;
+        private long bufferedUntil = -1;
+
+        @Override public String getType() { return "speaker"; }
+
+        @Override
+        synchronized void tick(long gameMs) {
+            now = gameMs;
+            notes = 0;
+            sound = false;
+            if (bufferedUntil >= 0 && bufferedUntil <= now) {
+                bufferedUntil = -1;
+                queueOwn("speaker_audio_empty");
+            }
+        }
+
+        @LuaFunction
+        public synchronized boolean playNote(String instrument, Optional<Double> volume, Optional<Double> pitch) throws LuaException {
+            if (!INSTRUMENTS.contains(instrument)) throw new LuaException("Invalid instrument, \"" + instrument + "\"!");
+            if (notes >= 8) return false;
+            notes++;
+            return true;
+        }
+
+        @LuaFunction
+        public synchronized boolean playSound(String name, Optional<Double> volume, Optional<Double> pitch) {
+            if (sound) return false;
+            sound = true;
+            return true;
+        }
+
+        @LuaFunction(unsafe = true)
+        public synchronized boolean playAudio(LuaTable<?, ?> audio, Optional<Double> volume) throws LuaException {
+            var length = audio.length();
+            if (length == 0 || length > 128 * 1024) throw new LuaException("Too many samples");
+            if (bufferedUntil >= 0) return false;
+            bufferedUntil = now + Math.max(50, length * 1000L / 48000);
+            return true;
+        }
+
+        @LuaFunction
+        public synchronized void stop() { bufferedUntil = -1; }
+    }
+
+    /** A redstone relay whose outputs loop back to its inputs; any change queues {@code redstone}. */
+    public static final class Relay extends Fake {
+        private final int[] analog = new int[6];
+        private final int[] bundled = new int[6];
+
+        @Override public String getType() { return "redstone_relay"; }
+
+        private static int side(String side) throws LuaException {
+            var found = ComputerSide.valueOfInsensitive(side);
+            if (found == null) throw new LuaException("bad argument #1 (unknown option " + side + ")");
+            return found.ordinal();
+        }
+
+        private static int level(int level) throws LuaException {
+            if (level < 0 || level > 15) throw new LuaException("Expected number in range 0-15");
+            return level;
+        }
+
+        private void set(int[] values, int side, int value) {
+            if (values[side] != value) {
+                values[side] = value;
+                queueAll("redstone");
+            }
+        }
+
+        private void queueAll(String event) { for (var computer : computers) computer.queueEvent(event); }
+
+        @LuaFunction public synchronized boolean getInput(String side) throws LuaException { return analog[side(side)] > 0; }
+        @LuaFunction public synchronized boolean getOutput(String side) throws LuaException { return analog[side(side)] > 0; }
+        @LuaFunction public synchronized void setOutput(String side, boolean on) throws LuaException { set(analog, side(side), on ? 15 : 0); }
+        @LuaFunction public synchronized int getAnalogInput(String side) throws LuaException { return analog[side(side)]; }
+        @LuaFunction public synchronized int getAnalogOutput(String side) throws LuaException { return analog[side(side)]; }
+        @LuaFunction public synchronized void setAnalogOutput(String side, int level) throws LuaException { set(analog, side(side), level(level)); }
+        @LuaFunction public synchronized int getBundledInput(String side) throws LuaException { return bundled[side(side)]; }
+        @LuaFunction public synchronized int getBundledOutput(String side) throws LuaException { return bundled[side(side)]; }
+        @LuaFunction public synchronized void setBundledOutput(String side, int colours) throws LuaException { set(bundled, side(side), colours & 0xFFFF); }
+
+        @LuaFunction
+        public synchronized boolean testBundledInput(String side, int mask) throws LuaException {
+            return (bundled[side(side)] & mask) == mask;
+        }
+    }
+
+    /**
+     * A disk drive holding floppy 3, labelled {@code spike}: an empty writable disk mounted as
+     * {@code disk} (then {@code disk2}, ...), with no audio. Its methods run on the main thread, as in game.
+     */
+    public static final class Drive extends Fake {
+        private final Map<IComputerAccess, String> mounts = new java.util.concurrent.ConcurrentHashMap<>();
+        private boolean present = true;
+        private String label = "spike";
+
+        @Override public String getType() { return "drive"; }
+
+        @Override
+        public synchronized void attach(IComputerAccess computer) {
+            super.attach(computer);
+            if (present) mount(computer);
+        }
+
+        @Override
+        public synchronized void detach(IComputerAccess computer) {
+            unmount(computer);
+            super.detach(computer);
+        }
+
+        private void mount(IComputerAccess computer) {
+            try {
+                var dir = Files.createTempDirectory("cc-headless-disk").toFile();
+                var path = computer.mountWritable("disk", new WritableFileMount(dir, 125_000));
+                if (path != null) mounts.put(computer, path);
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private void unmount(IComputerAccess computer) {
+            var path = mounts.remove(computer);
+            if (path != null) computer.unmount(path);
+        }
+
+        private String mountPath(IComputerAccess computer) { return present ? mounts.get(computer) : null; }
+
+        @LuaFunction(mainThread = true) public synchronized boolean isDiskPresent() { return present; }
+        @LuaFunction(mainThread = true) public synchronized String getDiskLabel() { return present ? label : null; }
+        @LuaFunction(mainThread = true) public synchronized void setDiskLabel(Optional<String> label) { if (present) this.label = label.orElse(null); }
+        @LuaFunction(mainThread = true) public synchronized boolean hasData() { return present; }
+        @LuaFunction(mainThread = true) public synchronized String getMountPath(IComputerAccess computer) { return mountPath(computer); }
+        @LuaFunction(mainThread = true) public synchronized boolean hasAudio() { return false; }
+        @LuaFunction(mainThread = true) public synchronized Object getAudioTitle() { return present ? null : false; }
+        @LuaFunction(mainThread = true) public void playAudio() {}
+        @LuaFunction(mainThread = true) public void stopAudio() {}
+        @LuaFunction(mainThread = true) public synchronized Integer getDiskID() { return present ? 3 : null; }
+
+        @LuaFunction(mainThread = true)
+        public synchronized void ejectDisk() {
+            if (!present) return;
+            present = false;
+            for (var computer : computers) unmount(computer);
+            queueOwn("disk_eject");
+        }
+    }
+
+    private record Detach(long at, ComputerSide side) {}
+
     public static void main(String[] argv) throws Exception {
         var options = new HashMap<String, String>();
         for (var i = 0; i < argv.length; i++) {
@@ -84,6 +411,7 @@ public final class HeadlessComputer {
         var ready = options.get("ready");
         var until = options.get("until");
         var events = options.containsKey("events") ? readEvents(Path.of(options.get("events"))) : List.<ScheduledEvent>of();
+        var detaches = options.containsKey("detach") ? readDetaches(options.get("detach")) : List.<Detach>of();
 
         var root = Files.createTempDirectory("cc-headless");
         Files.copy(Path.of(options.get("program")), root.resolve("program.lua"));
@@ -105,18 +433,30 @@ public final class HeadlessComputer {
             @Override public WritableMount createRootMount() { return new WritableFileMount(root.toFile(), 1_000_000); }
         };
 
-        var builder = ComputerContext.builder(global).computerThreads(1);
+        var mainThread = new MainThread();
+        var builder = ComputerContext.builder(global).computerThreads(1).mainThreadScheduler(mainThread);
         var context = options.containsKey("http")
             ? builder.http(new NettyHttp(options.get("http").equals("game") ? NettyHttp.DEFAULT_CONFIG : NettyHttp.LOCAL_NETWORK_CONFIG)).build()
             : builder.disableHttp().build();
         var terminal = new Terminal(51, 19, true);
         var computer = new Computer(context, environment, terminal, 0);
-        var monitor = options.containsKey("monitor") ? new Monitor() : null;
+        var peripherals = options.containsKey("peripherals");
+        var monitor = options.containsKey("monitor") || peripherals ? new Monitor() : null;
+        var fakes = new ArrayList<Fake>();
         if (monitor != null) computer.getEnvironment().setPeripheral(ComputerSide.TOP, monitor);
+        if (peripherals) {
+            var sides = Map.of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
+                ComputerSide.BOTTOM, new Relay(), ComputerSide.FRONT, new Drive());
+            sides.forEach((side, fake) -> {
+                computer.getEnvironment().setPeripheral(side, fake);
+                fakes.add(fake);
+            });
+        }
 
         var start = System.nanoTime();
         var gameMs = 0L;
         var nextEvent = 0;
+        var nextDetach = 0;
         var eventsFrom = ready == null ? 0L : -1L;
         var started = false;
         var ending = "timed out";
@@ -130,7 +470,12 @@ public final class HeadlessComputer {
                 var event = events.get(nextEvent++);
                 computer.queueEvent(event.name(), event.args());
             }
+            while (eventsFrom >= 0 && nextDetach < detaches.size() && eventsFrom + detaches.get(nextDetach).at() <= gameMs) {
+                computer.getEnvironment().setPeripheral(detaches.get(nextDetach++).side(), null);
+            }
 
+            for (var fake : fakes) fake.tick(gameMs);
+            mainThread.tick();
             computer.tick();
             gameMs += 50;
 
@@ -185,6 +530,16 @@ public final class HeadlessComputer {
 
         events.sort((a, b) -> Long.compare(a.at(), b.at()));
         return events;
+    }
+
+    private static List<Detach> readDetaches(String spec) {
+        var detaches = new ArrayList<Detach>();
+        for (var part : spec.split(",")) {
+            var at = part.split("@");
+            detaches.add(new Detach(Long.parseLong(at[1]), ComputerSide.valueOfInsensitive(at[0])));
+        }
+        detaches.sort((a, b) -> Long.compare(a.at(), b.at()));
+        return detaches;
     }
 
     private static List<String> snapshot(Terminal terminal) {
