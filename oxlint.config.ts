@@ -37,5 +37,9 @@ export default defineConfig({
       files: ["**/alchemy.run.ts"],
       rules: { "no-console": "off" },
     },
+    {
+      files: ["**/*.types.ts"],
+      rules: { "effecttsgo/missing-effect-context": "off" },
+    },
   ],
 });
