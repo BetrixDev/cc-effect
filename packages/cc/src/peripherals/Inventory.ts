@@ -93,22 +93,22 @@ const detailOf = (value: LuaValue): Option.Option<ItemDetail> =>
     })),
   );
 
-const nameOf = (target: string | { readonly name: string }) => (typeof target === "string" ? target : target.name);
+const nameOf = (target: string | { readonly name: string }) =>
+  typeof target === "string" ? target : target.name;
 
 const MAX_LIMIT = 2_147_483_647;
 
 const transferArgs = (other: string, { fromSlot, limit, toSlot }: Transfer) =>
-  toSlot === undefined ? [other, fromSlot, limit ?? MAX_LIMIT] : [other, fromSlot, limit ?? MAX_LIMIT, toSlot];
+  toSlot === undefined
+    ? [other, fromSlot, limit ?? MAX_LIMIT]
+    : [other, fromSlot, limit ?? MAX_LIMIT, toSlot];
 
-export const Inventory = kind(
-  "inventory",
-  (device): Inventory => ({
-    name: device.name,
-    size: device.get(Decode.number, "size"),
-    list: device.get(Decode.record, "list").pipe(Effect.map((slots) => indexed(slots).flatMap(stackOf))),
-    item: (slot) => device.get(Decode.optional(detailOf), "getItemDetail", slot),
-    itemLimit: (slot) => device.get(Decode.number, "getItemLimit", slot),
-    push: (options) => device.get(Decode.number, "pushItems", ...transferArgs(nameOf(options.to), options)),
-    pull: (options) => device.get(Decode.number, "pullItems", ...transferArgs(nameOf(options.from), options)),
-  }),
-);
+export const Inventory = kind("inventory", (device): Inventory => ({
+  name: device.name,
+  size: device.get(Decode.number, "size"),
+  list: device.get(Decode.record, "list").pipe(Effect.map((slots) => indexed(slots).flatMap(stackOf))),
+  item: (slot) => device.get(Decode.optional(detailOf), "getItemDetail", slot),
+  itemLimit: (slot) => device.get(Decode.number, "getItemLimit", slot),
+  push: (options) => device.get(Decode.number, "pushItems", ...transferArgs(nameOf(options.to), options)),
+  pull: (options) => device.get(Decode.number, "pullItems", ...transferArgs(nameOf(options.from), options)),
+}));

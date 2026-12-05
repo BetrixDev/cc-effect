@@ -14,7 +14,9 @@ export class PeripheralTypeMismatch extends Data.TaggedError("PeripheralTypeMism
 }> {}
 
 /** The peripheral was detached before or during the call. */
-export class PeripheralDetached extends Data.TaggedError("PeripheralDetached")<{ readonly peripheral: string }> {}
+export class PeripheralDetached extends Data.TaggedError("PeripheralDetached")<{
+  readonly peripheral: string;
+}> {}
 
 /** A peripheral method threw (bad arguments, a missing target, ...), or returned something unexpected. */
 export class PeripheralCallError extends Data.TaggedError("PeripheralCallError")<{

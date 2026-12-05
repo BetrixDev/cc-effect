@@ -48,17 +48,15 @@ const tankOf = ([tank, value]: readonly [number, LuaValue]): ReadonlyArray<Tank>
     { onNone: () => [], onSome: ({ name, amount }) => [{ tank, name, amount }] },
   );
 
-const nameOf = (target: string | { readonly name: string }) => (typeof target === "string" ? target : target.name);
+const nameOf = (target: string | { readonly name: string }) =>
+  typeof target === "string" ? target : target.name;
 
 const transferArgs = (other: string, { limit, fluid }: FluidTransfer) =>
   fluid === undefined ? [other, limit ?? MAX_LIMIT] : [other, limit ?? MAX_LIMIT, fluid];
 
-export const FluidStorage = kind(
-  "fluid_storage",
-  (device): FluidStorage => ({
-    name: device.name,
-    tanks: Effect.map(device.get(Decode.record, "tanks"), (tanks) => indexed(tanks).flatMap(tankOf)),
-    push: (options) => device.get(Decode.number, "pushFluid", ...transferArgs(nameOf(options.to), options)),
-    pull: (options) => device.get(Decode.number, "pullFluid", ...transferArgs(nameOf(options.from), options)),
-  }),
-);
+export const FluidStorage = kind("fluid_storage", (device): FluidStorage => ({
+  name: device.name,
+  tanks: Effect.map(device.get(Decode.record, "tanks"), (tanks) => indexed(tanks).flatMap(tankOf)),
+  push: (options) => device.get(Decode.number, "pushFluid", ...transferArgs(nameOf(options.to), options)),
+  pull: (options) => device.get(Decode.number, "pullFluid", ...transferArgs(nameOf(options.from), options)),
+}));

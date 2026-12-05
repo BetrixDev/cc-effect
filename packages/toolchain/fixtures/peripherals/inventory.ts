@@ -33,17 +33,25 @@ const program = Effect.gen(function* () {
     )}`,
   );
 
-  yield* record(`item(2): ${yield* outcome(chest.item(2), (item) => (Option.isNone(item) ? "none" : "some"))}`);
+  yield* record(
+    `item(2): ${yield* outcome(chest.item(2), (item) => (Option.isNone(item) ? "none" : "some"))}`,
+  );
 
   yield* record(`item(99): ${yield* outcome(chest.item(99), () => "some")}`);
 
   yield* record(`itemLimit(1): ${yield* outcome(chest.itemLimit(1), (limit) => `${limit}`)}`);
 
-  yield* record(`push: ${yield* outcome(chest.push({ to: chest, fromSlot: 1, limit: 10, toSlot: 2 }), (n) => `${n}`)}`);
+  yield* record(
+    `push: ${yield* outcome(chest.push({ to: chest, fromSlot: 1, limit: 10, toSlot: 2 }), (n) => `${n}`)}`,
+  );
 
-  yield* record(`pull: ${yield* outcome(chest.pull({ from: "left", fromSlot: 2, limit: 4 }), (n) => `${n}`)}`);
+  yield* record(
+    `pull: ${yield* outcome(chest.pull({ from: "left", fromSlot: 2, limit: 4 }), (n) => `${n}`)}`,
+  );
 
-  yield* record(`push to nowhere: ${yield* outcome(chest.push({ to: "nowhere", fromSlot: 1 }), (n) => `${n}`)}`);
+  yield* record(
+    `push to nowhere: ${yield* outcome(chest.push({ to: "nowhere", fromSlot: 1 }), (n) => `${n}`)}`,
+  );
 
   yield* record(`list after: ${yield* outcome(chest.list, stacks)}`);
 

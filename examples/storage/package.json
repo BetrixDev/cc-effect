@@ -1,0 +1,29 @@
+{
+  "name": "@cc-effect/example-storage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cc-effect build",
+    "dev": "cc-effect dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cc-effect/cli": "workspace:*",
+    "@cc-effect/toolchain": "workspace:*",
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@jackmacwindows/cc-types": "catalog:",
+    "@jackmacwindows/craftos-types": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript-to-lua/language-extensions": "catalog:",
+    "lua-types": "catalog:",
+    "typescript": "6.0.2",
+    "vitest": "catalog:"
+  }
+}

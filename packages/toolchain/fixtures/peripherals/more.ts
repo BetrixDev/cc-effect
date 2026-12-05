@@ -1,4 +1,12 @@
-import { CcRuntime, Command, Computer, EnergyStorage, FluidStorage, Peripheral, Printer } from "@cc-effect/cc";
+import {
+  CcRuntime,
+  Command,
+  Computer,
+  EnergyStorage,
+  FluidStorage,
+  Peripheral,
+  Printer,
+} from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { outcome, record } from "./trace.ts";
@@ -76,7 +84,9 @@ const storageChecks = Effect.gen(function* () {
 
   yield* record(`push 1000: ${yield* outcome(tank.push({ to: tank, limit: 1000 }), text)}`);
 
-  yield* record(`pull lava: ${yield* outcome(tank.pull({ from: tank.name, fluid: "minecraft:lava" }), text)}`);
+  yield* record(
+    `pull lava: ${yield* outcome(tank.pull({ from: tank.name, fluid: "minecraft:lava" }), text)}`,
+  );
 
   yield* record(`push to nowhere: ${yield* outcome(tank.push({ to: "nowhere" }), text)}`);
 

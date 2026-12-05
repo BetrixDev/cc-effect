@@ -10,11 +10,8 @@ export interface EnergyStorage {
   readonly capacity: Effect.Effect<number, PeripheralFailure>;
 }
 
-export const EnergyStorage = kind(
-  "energy_storage",
-  (device): EnergyStorage => ({
-    name: device.name,
-    energy: device.get(Decode.number, "getEnergy"),
-    capacity: device.get(Decode.number, "getEnergyCapacity"),
-  }),
-);
+export const EnergyStorage = kind("energy_storage", (device): EnergyStorage => ({
+  name: device.name,
+  energy: device.get(Decode.number, "getEnergy"),
+  capacity: device.get(Decode.number, "getEnergyCapacity"),
+}));

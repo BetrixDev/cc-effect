@@ -61,7 +61,10 @@ export const wrap = <A>(kind: Kind<A>, name: string) =>
  * attached, starting with the one attached now, if any. For programs that should carry on once an
  * unplugged peripheral comes back.
  */
-export const reconnecting = <A>(kind: Kind<A>, options?: { readonly name?: string | undefined }): Stream.Stream<A> => {
+export const reconnecting = <A>(
+  kind: Kind<A>,
+  options?: { readonly name?: string | undefined },
+): Stream.Stream<A> => {
   const name = options?.name;
   const now = name === undefined ? find(kind) : wrap(kind, name);
 

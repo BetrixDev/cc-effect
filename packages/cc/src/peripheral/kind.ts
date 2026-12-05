@@ -12,7 +12,10 @@ import type { PeripheralFailure } from "./errors.ts";
 export interface Device {
   readonly name: string;
   /** Every value the method returned. */
-  readonly call: (method: string, ...args: ReadonlyArray<unknown>) => Effect.Effect<ReadonlyArray<LuaValue>, PeripheralFailure>;
+  readonly call: (
+    method: string,
+    ...args: ReadonlyArray<unknown>
+  ) => Effect.Effect<ReadonlyArray<LuaValue>, PeripheralFailure>;
   /** The method's first value, decoded; `PeripheralCallError` when it doesn't decode. */
   readonly get: <A>(
     decode: (value: LuaValue) => Option.Option<A>,
@@ -42,7 +45,9 @@ const acceptAll = () => Effect.succeed(true);
 export const kind = <A>(
   types: string | ReadonlyArray<string>,
   make: (device: Device) => A,
-  options?: { readonly accepts?: ((device: Device) => Effect.Effect<boolean, PeripheralFailure>) | undefined },
+  options?: {
+    readonly accepts?: ((device: Device) => Effect.Effect<boolean, PeripheralFailure>) | undefined;
+  },
 ): Kind<A> => {
   const all = typeof types === "string" ? [types] : types;
 

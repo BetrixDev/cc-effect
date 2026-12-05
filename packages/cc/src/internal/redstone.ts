@@ -31,11 +31,14 @@ export const coloursOf = (mask: number): ReadonlySet<ColourName> =>
   new Set(COLOURS.filter((colour) => (mask & colours[colour]) !== 0));
 
 /** A bundled-cable bitmask of these colours. */
-export const maskOf = (set: Iterable<ColourName>) => [...new Set(set)].reduce((mask, colour) => mask + colours[colour], 0);
+export const maskOf = (set: Iterable<ColourName>) =>
+  [...new Set(set)].reduce((mask, colour) => mask + colours[colour], 0);
 
 /** `level`, if it is a whole number in 0..15. */
 export const checkedLevel = (level: number) =>
-  Number.isInteger(level) && level >= 0 && level <= 15 ? Effect.succeed(level) : Effect.fail(new RedstoneLevelError({ level }));
+  Number.isInteger(level) && level >= 0 && level <= 15
+    ? Effect.succeed(level)
+    : Effect.fail(new RedstoneLevelError({ level }));
 
 /** Any change to redstone inputs, the computer's or a relay's. */
 export const changes: Stream.Stream<true> = Events.stream("redstone").pipe(Stream.map(() => true as const));

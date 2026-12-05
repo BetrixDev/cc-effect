@@ -36,7 +36,12 @@ const speakerChecks = Effect.gen(function* () {
     (i) =>
       speaker
         .playNote({ instrument: "bell", pitch: i })
-        .pipe(Effect.retry({ while: (error) => error._tag === "SpeakerBusy", schedule: Schedule.spaced("50 millis") })),
+        .pipe(
+          Effect.retry({
+            while: (error) => error._tag === "SpeakerBusy",
+            schedule: Schedule.spaced("50 millis"),
+          }),
+        ),
     { concurrency: "unbounded", discard: true },
   );
 
@@ -79,9 +84,13 @@ const relayChecks = Effect.gen(function* () {
 
   yield* relay.setAnalogOutput("left", 7);
 
-  yield* record(`relay analogInput(left): ${yield* outcome(relay.analogInput("left"), (value) => `${value}`)}`);
+  yield* record(
+    `relay analogInput(left): ${yield* outcome(relay.analogInput("left"), (value) => `${value}`)}`,
+  );
 
-  yield* record(`relay setAnalogOutput(16): ${yield* outcome(relay.setAnalogOutput("left", 16), () => "set")}`);
+  yield* record(
+    `relay setAnalogOutput(16): ${yield* outcome(relay.setAnalogOutput("left", 16), () => "set")}`,
+  );
 
   yield* relay.setBundledOutput("right", ["red", "white", "red"]);
 
@@ -97,7 +106,9 @@ const localChecks = Effect.gen(function* () {
 
   yield* record(`local bundledOutput(left): ${sorted(yield* Redstone.local.bundledOutput("left"))}`);
 
-  yield* record(`local setAnalogOutput(-1): ${yield* outcome(Redstone.local.setAnalogOutput("back", -1), () => "set")}`);
+  yield* record(
+    `local setAnalogOutput(-1): ${yield* outcome(Redstone.local.setAnalogOutput("back", -1), () => "set")}`,
+  );
 });
 
 const driveChecks = Effect.gen(function* () {

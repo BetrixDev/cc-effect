@@ -55,7 +55,11 @@ const checked = (device: Device, channel: number) =>
   Number.isInteger(channel) && channel >= 0 && channel <= MAX_CHANNEL
     ? Effect.succeed(channel)
     : Effect.fail(
-        new ModemChannelError({ peripheral: device.name, channel, message: `expected a channel in 0..${MAX_CHANNEL}` }),
+        new ModemChannelError({
+          peripheral: device.name,
+          channel,
+          message: `expected a channel in 0..${MAX_CHANNEL}`,
+        }),
       );
 
 const open = (device: Device, channel: number) => {
@@ -97,7 +101,14 @@ const messageOf = (channel: number, params: ReadonlyArray<unknown>): ReadonlyArr
   const [on, replyChannel, payload, distance] = params;
 
   return on === channel && typeof replyChannel === "number"
-    ? [{ channel, replyChannel, payload, distance: typeof distance === "number" ? Option.some(distance) : Option.none() }]
+    ? [
+        {
+          channel,
+          replyChannel,
+          payload,
+          distance: typeof distance === "number" ? Option.some(distance) : Option.none(),
+        },
+      ]
     : [];
 };
 
@@ -108,7 +119,9 @@ const modem = (device: Device): Modem => ({
     Stream.unwrap(
       Effect.as(
         open(device, channel),
-        device.events("modem_message").pipe(Stream.flatMap((params) => Stream.fromIterable(messageOf(channel, params)))),
+        device
+          .events("modem_message")
+          .pipe(Stream.flatMap((params) => Stream.fromIterable(messageOf(channel, params)))),
       ),
     ),
   transmit: ({ channel, replyChannel, payload }) =>

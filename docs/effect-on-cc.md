@@ -15,7 +15,9 @@ them.
 2. **CC platform layer.** Done: the event loop sits on `os.startTimer`, `os.queueEvent` and
    `os.pullEventRaw` (Effect's Scheduler and Clock use it through `setTimeout`/`setImmediate`), and
    `@cc-effect/cc` provides `CcRuntime.runMain`, `CcLogger`, `Term`, `Peripheral` and `Events` as
-   Effect services.
+   Effect services, plus a typed kind for every documented peripheral (`Inventory`, `Modem`,
+   `Monitor`, ...), whose main-thread calls yield without stopping other fibers (`Raw.call`); see
+   [`plans/peripherals.md`](plans/peripherals.md).
 3. **Size.** Done: dropping comments, shaking unused declarations and minifying took
    `examples/hello` from 3.1 MB to 0.26 MB and the largest fixture (the scorecard) to 0.49 MB, under
    CC's 1 MB disk.

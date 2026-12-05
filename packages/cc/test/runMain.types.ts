@@ -33,4 +33,3 @@ export const termOnly = () => CcRuntime.runMain(termOnlyProgram);
 
 // @ts-expect-error Greeting is not provided
 export const missing = () => CcRuntime.runMain(greet);
-

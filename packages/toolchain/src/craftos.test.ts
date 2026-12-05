@@ -13,7 +13,8 @@ const runFixture = (fixture: string, options: Parameters<typeof runOnCraftOS>[1]
 const traceOf = (run: { readonly output: string }) => {
   const trace = run.output.split(/\r?\n/u);
 
-  return (label: string) => expect(trace.find((l) => l.startsWith(`${label}: `))?.slice(label.length + 2), run.output);
+  return (label: string) =>
+    expect(trace.find((l) => l.startsWith(`${label}: `))?.slice(label.length + 2), run.output);
 };
 
 const withoutTime = (lines: ReadonlyArray<string>) =>
@@ -87,7 +88,9 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
 
     traced("drive.getMountPath").toBe('ok "disk"');
 
-    traced("chars received").toBe("idle 17/17, during bare main-thread calls 0/17, during Raw.call ones 17/17");
+    traced("chars received").toBe(
+      "idle 17/17, during bare main-thread calls 0/17, during Raw.call ones 17/17",
+    );
 
     traced("300 ms timer due during bare main-thread calls fired").toBe("false");
 
@@ -146,7 +149,11 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
   });
 
   it("lists, inspects and moves items in an inventory", async () => {
-    const run = await runFixture("peripherals/inventory", { peripherals: true, ready: "inventory ready", seconds: 20 });
+    const run = await runFixture("peripherals/inventory", {
+      peripherals: true,
+      ready: "inventory ready",
+      seconds: 20,
+    });
 
     const traced = traceOf(run);
 
@@ -178,7 +185,11 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
   });
 
   it("receives modem messages on refcounted channels, and rejects bad channels", async () => {
-    const run = await runFixture("peripherals/modem", { peripherals: true, ready: "modem ready", seconds: 20 });
+    const run = await runFixture("peripherals/modem", {
+      peripherals: true,
+      ready: "modem ready",
+      seconds: 20,
+    });
 
     const traced = traceOf(run);
 
@@ -208,7 +219,11 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
   });
 
   it("plays on a speaker, drives redstone and reads a disk drive", async () => {
-    const run = await runFixture("peripherals/devices", { peripherals: true, ready: "devices ready", seconds: 30 });
+    const run = await runFixture("peripherals/devices", {
+      peripherals: true,
+      ready: "devices ready",
+      seconds: 30,
+    });
 
     const traced = traceOf(run);
 
@@ -248,7 +263,11 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
   });
 
   it("prints pages, runs commands, and reads computers, tanks and energy", async () => {
-    const run = await runFixture("peripherals/more", { peripherals: "more", ready: "more ready", seconds: 20 });
+    const run = await runFixture("peripherals/more", {
+      peripherals: "more",
+      ready: "more ready",
+      seconds: 20,
+    });
 
     const traced = traceOf(run);
 

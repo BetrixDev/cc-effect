@@ -65,7 +65,9 @@ const fakesBehave = Effect.gen(function* () {
 
   yield* record(`modem_message: ${show(messageEvent)}`);
 
-  const notes = yield* Effect.sync(() => Array.from({ length: 40 }, () => invoke("back", "playNote", "harp")));
+  const notes = yield* Effect.sync(() =>
+    Array.from({ length: 40 }, () => invoke("back", "playNote", "harp")),
+  );
 
   yield* record(`speaker.playNote: first refused after ${notes.indexOf("false")} notes`);
 

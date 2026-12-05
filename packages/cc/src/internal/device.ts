@@ -22,7 +22,9 @@ export const device = (name: string): Device => {
   const call = (method: string, ...args: ReadonlyArray<unknown>) =>
     Raw.call(() => [...api.call(name, method, ...args)]).pipe(
       Effect.catchTag("RawCallError", (error) =>
-        Effect.fail(detachedOr(name, new PeripheralCallError({ peripheral: name, method, message: error.message }))),
+        Effect.fail(
+          detachedOr(name, new PeripheralCallError({ peripheral: name, method, message: error.message })),
+        ),
       ),
       Effect.flatMap((results) =>
         results[0] === undefined && !api.isPresent(name)

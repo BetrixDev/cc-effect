@@ -369,7 +369,8 @@ export const shake = (
       (found.owned.has(key) ||
         found.statements.some(
           (statement) =>
-            statement.reexports !== undefined && provides(statement.reexports, key, new Set([...seen, module])),
+            statement.reexports !== undefined &&
+            provides(statement.reexports, key, new Set([...seen, module])),
         ))
     );
   };
@@ -403,7 +404,9 @@ export const shake = (
       }
     }
 
-    const reexports = [...found.statements.entries()].filter(([, statement]) => statement.reexports !== undefined);
+    const reexports = [...found.statements.entries()].filter(
+      ([, statement]) => statement.reexports !== undefined,
+    );
 
     if (key === `export:${ALL}`) {
       for (const i of found.statements.keys()) {

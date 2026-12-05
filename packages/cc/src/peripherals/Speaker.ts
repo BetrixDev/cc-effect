@@ -64,11 +64,9 @@ const accepted = (device: Device) => (played: boolean) =>
   played ? Effect.void : Effect.fail(new SpeakerBusy({ peripheral: device.name }));
 
 const speaker = (device: Device): Speaker => {
-  const emptied = device.events("speaker_audio_empty").pipe(
-    Stream.take(1),
-    Stream.runDrain,
-    Effect.timeoutOption("1 second"),
-  );
+  const emptied = device
+    .events("speaker_audio_empty")
+    .pipe(Stream.take(1), Stream.runDrain, Effect.timeoutOption("1 second"));
 
   const playAudio = (samples: ReadonlyArray<number>, options?: { readonly volume?: number | undefined }) =>
     device.get(Decode.boolean, "playAudio", samples, options?.volume ?? 1).pipe(
@@ -80,9 +78,15 @@ const speaker = (device: Device): Speaker => {
   return {
     name: device.name,
     playNote: ({ instrument, volume, pitch }) =>
-      Effect.flatMap(device.get(Decode.boolean, "playNote", instrument, volume ?? 1, pitch ?? 12), accepted(device)),
+      Effect.flatMap(
+        device.get(Decode.boolean, "playNote", instrument, volume ?? 1, pitch ?? 12),
+        accepted(device),
+      ),
     playSound: ({ name, volume, pitch }) =>
-      Effect.flatMap(device.get(Decode.boolean, "playSound", name, volume ?? 1, pitch ?? 1), accepted(device)),
+      Effect.flatMap(
+        device.get(Decode.boolean, "playSound", name, volume ?? 1, pitch ?? 1),
+        accepted(device),
+      ),
     playAudio,
     play: (chunks, options) => Stream.runForEach(chunks, (samples) => playAudio(samples, options)),
     stop: device.run("stop"),

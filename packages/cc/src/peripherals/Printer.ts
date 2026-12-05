@@ -45,7 +45,9 @@ export interface Printer {
 const pair = (values: ReadonlyArray<unknown>) => {
   const [first, second] = values;
 
-  return typeof first === "number" && typeof second === "number" ? ([first, second] as const) : ([1, 1] as const);
+  return typeof first === "number" && typeof second === "number"
+    ? ([first, second] as const)
+    : ([1, 1] as const);
 };
 
 const lines = (text: string, width: number, startX: number) => {
@@ -107,7 +109,10 @@ const pageOf = (device: Device): Page => {
             lines(text, width, at.x),
             (line, i) => Effect.andThen(i === 0 ? Effect.void : setCursorPos(1, at.y + i), write(line)),
             { discard: true },
-          ).pipe(Effect.andThen(cursor), Effect.flatMap(({ y }) => setCursorPos(1, y + 1))),
+          ).pipe(
+            Effect.andThen(cursor),
+            Effect.flatMap(({ y }) => setCursorPos(1, y + 1)),
+          ),
         ),
       ),
   };

@@ -16,7 +16,8 @@ interface PeripheralApi {
 
 export const api: PeripheralApi = peripheral;
 
-export const typesOf = (name: string): ReadonlyArray<string> => (api.isPresent(name) ? [...api.getType(name)] : []);
+export const typesOf = (name: string): ReadonlyArray<string> =>
+  api.isPresent(name) ? [...api.getType(name)] : [];
 
 const isTerminal = (value: IPeripheral): value is IPeripheral & ITerminal => "setCursorPos" in value;
 

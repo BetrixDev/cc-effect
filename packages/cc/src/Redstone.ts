@@ -10,7 +10,9 @@ export const local: RedstoneSides<never> = {
   analogInput: (side) => Effect.sync(() => redstone.getAnalogInput(side)),
   analogOutput: (side) => Effect.sync(() => redstone.getAnalogOutput(side)),
   setAnalogOutput: (side, level) =>
-    Effect.flatMap(checkedLevel(level), (checked) => Effect.sync(() => redstone.setAnalogOutput(side, checked))),
+    Effect.flatMap(checkedLevel(level), (checked) =>
+      Effect.sync(() => redstone.setAnalogOutput(side, checked)),
+    ),
   bundledInput: (side) => Effect.sync(() => coloursOf(redstone.getBundledInput(side))),
   bundledOutput: (side) => Effect.sync(() => coloursOf(redstone.getBundledOutput(side))),
   setBundledOutput: (side, set) => Effect.sync(() => redstone.setBundledOutput(side, maskOf(set))),

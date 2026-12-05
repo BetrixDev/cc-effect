@@ -114,6 +114,27 @@
         "typescript": "6.0.2",
       },
     },
+    "examples/storage": {
+      "name": "@cc-effect/example-storage",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/cli": "workspace:*",
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
+      },
+    },
     "packages/agent": {
       "name": "@cc-effect/agent",
       "version": "0.0.0",
@@ -309,6 +330,8 @@
     "@cc-effect/example-dashboard": ["@cc-effect/example-dashboard@workspace:examples/dashboard"],
 
     "@cc-effect/example-hello": ["@cc-effect/example-hello@workspace:examples/hello"],
+
+    "@cc-effect/example-storage": ["@cc-effect/example-storage@workspace:examples/storage"],
 
     "@cc-effect/protocol": ["@cc-effect/protocol@workspace:packages/protocol"],
 
@@ -1445,6 +1468,8 @@
     "@cc-effect/example-dashboard/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/example-hello/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
+    "@cc-effect/example-storage/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/spike-effect-on-cobalt/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 

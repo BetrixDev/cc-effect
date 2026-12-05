@@ -19,9 +19,13 @@ const program = Effect.gen(function* () {
 
   yield* record(`find(Monitor): ${yield* outcome(Peripheral.find(Monitor), (found) => found.name)}`);
 
-  yield* record(`wrap(Monitor, left): ${yield* outcome(Peripheral.wrap(Monitor, "left"), (found) => found.name)}`);
+  yield* record(
+    `wrap(Monitor, left): ${yield* outcome(Peripheral.wrap(Monitor, "left"), (found) => found.name)}`,
+  );
 
-  yield* record(`wrap(Monitor, nowhere): ${yield* outcome(Peripheral.wrap(Monitor, "nowhere"), (found) => found.name)}`);
+  yield* record(
+    `wrap(Monitor, nowhere): ${yield* outcome(Peripheral.wrap(Monitor, "nowhere"), (found) => found.name)}`,
+  );
 
   yield* record(
     `findAll(inventory): ${yield* outcome(Peripheral.findAll(Chest), (found) => found.map((chest) => chest.name).join(","))}`,
@@ -33,7 +37,9 @@ const program = Effect.gen(function* () {
 
   yield* record(`generic(left).methods has list: ${String(generic.methods.includes("list"))}`);
 
-  yield* record(`generic(left).call(size): ${yield* outcome(generic.call("size"), (values) => textutils.serialise(values, { compact: true }))}`);
+  yield* record(
+    `generic(left).call(size): ${yield* outcome(generic.call("size"), (values) => textutils.serialise(values, { compact: true }))}`,
+  );
 
   yield* record(
     `generic(left).call(getItemDetail, 99): ${yield* outcome(generic.call("getItemDetail", 99), (values) => textutils.serialise(values, { compact: true }))}`,
@@ -49,7 +55,9 @@ const program = Effect.gen(function* () {
 
   yield* record(`resized to: ${size === undefined ? "nothing" : `${size.width}x${size.height}`}`);
 
-  yield* record(`textScale after setTextScale(2): ${yield* outcome(screen.textScale, (scale) => `${scale}`)}`);
+  yield* record(
+    `textScale after setTextScale(2): ${yield* outcome(screen.textScale, (scale) => `${scale}`)}`,
+  );
 
   yield* Peripheral.detached.pipe(
     Stream.filter(({ name }) => name === "left"),
@@ -57,9 +65,13 @@ const program = Effect.gen(function* () {
     Stream.runDrain,
   );
 
-  yield* record(`after detach, generic(left).call(size): ${yield* outcome(generic.call("size"), (values) => textutils.serialise(values, { compact: true }))}`);
+  yield* record(
+    `after detach, generic(left).call(size): ${yield* outcome(generic.call("size"), (values) => textutils.serialise(values, { compact: true }))}`,
+  );
 
-  yield* record(`after detach, find(inventory): ${yield* outcome(Peripheral.find(Chest), (found) => found.name)}`);
+  yield* record(
+    `after detach, find(inventory): ${yield* outcome(Peripheral.find(Chest), (found) => found.name)}`,
+  );
 });
 
 CcRuntime.runMain(program, { layer: Screen.layer() });

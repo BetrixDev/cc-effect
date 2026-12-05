@@ -15,15 +15,12 @@ export interface Computer {
   readonly reboot: Effect.Effect<void, PeripheralFailure>;
 }
 
-export const Computer = kind(
-  ["computer", "turtle"],
-  (device): Computer => ({
-    name: device.name,
-    id: device.get(Decode.number, "getID"),
-    label: device.get(Decode.optional(Decode.string), "getLabel"),
-    isOn: device.get(Decode.boolean, "isOn"),
-    turnOn: device.run("turnOn"),
-    shutdown: device.run("shutdown"),
-    reboot: device.run("reboot"),
-  }),
-);
+export const Computer = kind(["computer", "turtle"], (device): Computer => ({
+  name: device.name,
+  id: device.get(Decode.number, "getID"),
+  label: device.get(Decode.optional(Decode.string), "getLabel"),
+  isOn: device.get(Decode.boolean, "isOn"),
+  turnOn: device.run("turnOn"),
+  shutdown: device.run("shutdown"),
+  reboot: device.run("reboot"),
+}));

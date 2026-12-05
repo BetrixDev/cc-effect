@@ -1,6 +1,7 @@
 # Plan: fully typed, Effect-ful peripherals
 
-Status: Phases 0 and 1 done (2026-12-04). Scope and decisions agreed 2026-12-04; scope widened to every
+Status: all phases done (2026-12-04), on headless CC against fakes; not yet tried in a Minecraft
+world. See "As built" for where the code differs from this plan. Scope and decisions agreed 2026-12-04; scope widened to every
 documented peripheral the same day.
 
 ## Goal
@@ -14,7 +15,7 @@ Every peripheral documented on [tweaked.cc](https://tweaked.cc/) gets a typed, E
   around); a one-line `Peripheral.Service` turns any kind into a `Context.Service` with a `layer`
   for programs that want "which peripheral" as configuration and test doubles.
 - **Detach: on every method.** Every method's error channel carries `PeripheralDetached { name }`.
-  CC never throws for it (Findings 3): `internal/call.ts` turns a `nil` result into
+  CC never throws for it (Findings 3): `internal/device.ts` turns a `nil` result into
   `PeripheralDetached` when `peripheral.isPresent(name)` is then false. `Peripheral.reconnecting`
   gives a fresh handle on each re-attach for programs that should survive an unplugged peripheral.
 - **Data: plain TypeScript types**, not `Schema`, for peripheral data (bundle size and CPU on CC).
@@ -26,10 +27,10 @@ Every peripheral documented on [tweaked.cc](https://tweaked.cc/) gets a typed, E
   `Effect.sync` (Findings 6), and that saves knowing which methods yield.
 - **`Raw` is public.** `Raw.call(() => …)` runs any raw CC code (turtle, `http`, `sleep`, a modded
   peripheral) without stopping other fibers, failing with `RawCallError { message, error }`. It is
-  the escape hatch for what the typed kinds don't cover, and what `internal/call.ts` builds on.
+  the escape hatch for what the typed kinds don't cover, and what `internal/device.ts` builds on.
 - **The computer's own `redstone` API** shares the `RedstoneRelay` interface (`Redstone.local`).
-- **Own declarations.** Raw peripheral types live in `packages/cc/src/internal/raw.ts`, checked
-  against tweaked.cc, not taken from `@jackmacwindows/craftos-types`.
+- **Own declarations.** The raw `peripheral` API is typed in `packages/cc/src/internal/api.ts`,
+  checked against tweaked.cc, not taken from `@jackmacwindows/craftos-types`.
 
 ## Findings that shape it
 
@@ -82,15 +83,17 @@ each case with bare calls and through `Raw.call`.
 ## Module layout (`packages/cc/src`)
 
 ```
-Peripheral.ts           kind · find · findAll · wrap · Service · generic · reconnecting
-                        attached/detached (typed) · errors
-peripherals/Monitor.ts  Modem.ts · Inventory.ts · Speaker.ts · RedstoneRelay.ts · Drive.ts
-                        Printer.ts · Command.ts · Computer.ts · FluidStorage.ts · EnergyStorage.ts
-internal/raw.ts         our own declarations, checked against tweaked.cc
-internal/call.ts        Raw.call plus mapping nil-and-gone to PeripheralDetached and errors to
-                        PeripheralCallError
+Peripheral.ts           barrel of peripheral/: kind · find · findAll · wrap · reconnecting · generic
+                        · Service · attached/detached · errors
+peripherals/            one module per kind (Monitor, Inventory, Modem, Speaker, RedstoneRelay,
+                        Drive, Printer, Command, Computer, FluidStorage, EnergyStorage), grouped by
+                        the devices/network/storage barrels; index.ts adds the Redstone namespace
+Redstone.ts             Redstone.local: the computer's own sides
+internal/api.ts         our own declarations of the `peripheral` API
+internal/device.ts      a Device: calls through Raw.call, mapping nil-and-gone to
+                        PeripheralDetached and errors to PeripheralCallError; events by peripheral
+internal/decode.ts      Option-returning decoders for Lua results
 Raw.ts                  Raw.call and RawCallError (done in Phase 1)
-Events.ts               typed decoders for the events these peripherals use
 ```
 
 The index exports each kind as a value and a type of the same name:
@@ -208,19 +211,41 @@ Lookup uses `peripheral.hasType`, so a chest matches both `Inventory` and `"mine
    as CC's `parallel` does; pending jobs keep the loop alive. `Raw.call` in `@cc-effect/cc` wraps
    it with `Effect.callback`. The spike now shows 17/17 chars and the timer firing through
    `Raw.call`. Results: Findings 6.
-2. **Core.** `internal/raw.ts`, errors, `Peripheral` (kind, find, findAll, wrap, Service, generic,
+2. **Core.** Done. `internal/api.ts`, errors, `Peripheral` (kind, find, findAll, wrap, Service, generic,
    reconnecting), typed attach/detach. Widen `CcRuntime.runMain`: an optional `{ layer }` whose
    layers may depend on `Term`, so `runMain(program, { layer: Storage.layer() })` works and a
    service nobody provided is a type error at `runMain`. Type test included.
-3. **Monitor.** Rebuild `Term.layerMonitor` (now `monitorTerm({ name?, textScale? })`, next to the `Monitor` kind so the `Term` namespace stays small) and `UiRuntime`'s monitor lookup on
+3. **Monitor.** Done. Rebuild `Term.layerMonitor` (now `monitorTerm({ name?, textScale? })`, next to the `Monitor` kind so the `Term` namespace stays small) and `UiRuntime`'s monitor lookup on
    it, removing the duplicated `namedMonitor`. The old `Peripheral.monitor` and `find(string)` go
    away (the package is private).
-4. **Inventory**: the first real user of yielding calls.
-5. **Modem and WiredModem.**
-6. **Speaker, RedstoneRelay (+ `Redstone.local`), Drive.**
-7. **Printer, Command, Computer/Turtle, FluidStorage, EnergyStorage.**
+4. **Inventory**: the first real user of yielding calls. Done.
+5. **Modem and WiredModem.** Done.
+6. **Speaker, RedstoneRelay (+ `Redstone.local`), Drive.** Done.
+7. **Printer, Command, Computer/Turtle, FluidStorage, EnergyStorage.** Done.
 8. **Craftos fixture tests** per kind against the fakes (Phase 0's set grows to cover phase 7),
-   and an `examples/storage` program (inventory, modem and monitor).
+   and an `examples/storage` program (inventory, modem and monitor). Done: the fixtures are in
+   `packages/toolchain/fixtures/peripherals/`, and `--peripherals more` attaches a printer, command
+   block, neighbouring computer, fluid tank and energy cell.
+
+## As built
+
+Where the code differs from the plan above, and why:
+
+- **`monitorTerm`, not `Term.layerMonitor`.** A namespace (`Term`) used through the package index
+  is kept whole by the shaker, so `layerMonitor` there pulled the peripheral code and `Stream` into
+  every program. It lives next to the `Monitor` kind instead.
+- **The shaker follows `export * from`.** A field a barrel doesn't set is looked up in the modules
+  it re-exports, keeping only those that provide it. Without this, every program carried every
+  kind; `examples/hello` stays at 268 KB.
+- **No `Stream<void>`.** A Lua table can't hold `nil`, so a stream of `undefined` loses every
+  element. Change streams carry values: `Monitor.resizes` the new size, `Drive.changes`
+  `"inserted" | "ejected"`, redstone `changes` `true`.
+- **`RedstoneSides<E>`** is the interface the relay and `Redstone.local` share (`Redstone` is the
+  namespace). Analog levels outside 0..15 fail with `RedstoneLevelError` before CC is called.
+- **`Speaker.playAudio`** waits for `speaker_audio_empty` with a 1 second fallback, in case the
+  event came between the refused call and the wait.
+- **Modem channels are refcounted per modem**, so two streams on one channel share it, and it
+  closes when the last one ends.
 
 ## Out of scope for this pass
 

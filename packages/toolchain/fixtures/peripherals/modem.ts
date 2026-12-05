@@ -21,7 +21,8 @@ const program = Effect.gen(function* () {
 
   const raw = yield* Peripheral.generic(modem.name);
 
-  const isOpen = (channel: number) => outcome(raw.call("isOpen", channel), (values) => `${values[0] === true}`);
+  const isOpen = (channel: number) =>
+    outcome(raw.call("isOpen", channel), (values) => `${values[0] === true}`);
 
   yield* record(`isWireless: ${yield* outcome(modem.isWireless, (wireless) => `${wireless}`)}`);
 
@@ -49,7 +50,9 @@ const program = Effect.gen(function* () {
 
   yield* record(`open after both: ${yield* isOpen(5)}`);
 
-  yield* record(`messages(70000): ${yield* outcome(modem.messages(70_000).pipe(Stream.runDrain), () => "drained")}`);
+  yield* record(
+    `messages(70000): ${yield* outcome(modem.messages(70_000).pipe(Stream.runDrain), () => "drained")}`,
+  );
 
   yield* record(`transmit(-1): ${yield* outcome(modem.transmit({ channel: -1, payload: 1 }), () => "sent")}`);
 
@@ -64,7 +67,9 @@ const program = Effect.gen(function* () {
 
   yield* record(`find(WiredModem): ${yield* outcome(Peripheral.find(WiredModem), (found) => found.name)}`);
 
-  yield* record(`wrap(WiredModem, right): ${yield* outcome(Peripheral.wrap(WiredModem, "right"), (found) => found.name)}`);
+  yield* record(
+    `wrap(WiredModem, right): ${yield* outcome(Peripheral.wrap(WiredModem, "right"), (found) => found.name)}`,
+  );
 });
 
 CcRuntime.runMain(program);
