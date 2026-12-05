@@ -1,4 +1,5 @@
-import { Events, Peripheral } from "@cc-effect/cc";
+import { Events, Monitor, Peripheral } from "@cc-effect/cc";
+import type { TextScale } from "@cc-effect/cc";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,13 +18,13 @@ import type { PropValue } from "./Style.ts";
 /** Where `run` draws: the computer's screen (the default), the first monitor, or a monitor by name. */
 export interface RunOptions {
   readonly monitor?: true | string | undefined;
-  readonly textScale?: number | undefined;
+  readonly textScale?: TextScale | undefined;
 }
 
 interface Target {
   readonly terminal: ITerminal;
   readonly presses: Stream.Stream<readonly [x: number, y: number]>;
-  readonly resizes: Stream.Stream<unknown>;
+  readonly resizes: Stream.Stream<void>;
 }
 
 const makeNode = (tag: string, text: string): UiNode => ({
@@ -170,32 +171,20 @@ const position = ([, , x, y]: Events.CcEvent) => [Number(x), Number(y)] as const
 const computer: Effect.Effect<Target> = Effect.sync(() => ({
   terminal: term.current(),
   presses: Events.stream("mouse_click").pipe(Stream.map(position)),
-  resizes: Events.stream("term_resize"),
+  resizes: Events.stream("term_resize").pipe(Stream.map(() => undefined)),
 }));
 
-const isMonitor = (found: IPeripheral): found is MonitorPeripheral => "setTextScale" in found;
+const monitorTarget = (choice: true | string, textScale: TextScale) =>
+  Effect.gen(function* () {
+    const monitor = yield* choice === true ? Peripheral.find(Monitor) : Peripheral.wrap(Monitor, choice);
 
-const namedMonitor = (name: string) =>
-  Effect.suspend(() => {
-    const found = peripheral.isPresent(name) ? peripheral.wrap(name) : undefined;
-
-    return found !== undefined && isMonitor(found)
-      ? Effect.succeed(found)
-      : Effect.fail(new Peripheral.PeripheralNotFound({ type: "monitor" }));
-  });
-
-const monitorTarget = (choice: true | string, textScale: number) =>
-  Effect.map(choice === true ? Peripheral.monitor : namedMonitor(choice), (monitor): Target => {
-    const name = peripheral.getName(monitor);
-    const own = ([, side]: Events.CcEvent) => side === name;
-
-    monitor.setTextScale(textScale);
+    yield* monitor.setTextScale(textScale);
 
     return {
-      terminal: monitor,
-      presses: Events.stream("monitor_touch").pipe(Stream.filter(own), Stream.map(position)),
-      resizes: Events.stream("monitor_resize").pipe(Stream.filter(own)),
-    };
+      terminal: monitor.term.redirect,
+      presses: monitor.touches.pipe(Stream.map(({ x, y }) => [x, y] as const)),
+      resizes: monitor.resizes,
+    } satisfies Target;
   });
 
 const showFailure = (failure: { readonly cause: Cause.Cause<unknown> }) =>

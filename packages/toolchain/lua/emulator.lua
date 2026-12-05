@@ -122,7 +122,8 @@ local function makeScreen(name, w, h)
   function r.getBackgroundColour() return s.bg end
   function r.setBackgroundColour(c) s.bg = c end
   function r.isColour() return true end
-  function r.setTextScale(scale) s.w, s.h = math.floor(w / scale), math.floor(h / scale); reset() end
+  function r.setTextScale(scale) s.scale = scale; s.w, s.h = math.floor(w / scale), math.floor(h / scale); reset() end
+  function r.getTextScale() return s.scale or 1 end
   r.getTextColor, r.setTextColor, r.isColor = r.getTextColour, r.setTextColour, r.isColour
   screens[#screens + 1] = { name = name, s = s }
   return r
@@ -135,6 +136,17 @@ peripheral = {
   find = function(t) for _, p in pairs(attachedPeripherals) do if p.type == t then return p.object end end end,
   getNames = function() local r = {}; for n in pairs(attachedPeripherals) do r[#r + 1] = n end; return r end,
   getType = function(n) return attachedPeripherals[n] and attachedPeripherals[n].type end,
+  hasType = function(n, t) local p = attachedPeripherals[n]; if p then return p.type == t end end,
+  isPresent = function(n) return attachedPeripherals[n] ~= nil end,
+  getMethods = function(n)
+    local p = attachedPeripherals[n]; if not p then return nil end
+    local r = {}; for k in pairs(p.object) do r[#r + 1] = k end; return r
+  end,
+  call = function(n, method, ...)
+    local p = attachedPeripherals[n]; if not p then return nil end
+    local fn = p.object[method]; if not fn then error("No such method " .. method, 2) end
+    return fn(...)
+  end,
   wrap = function(n) return attachedPeripherals[n] and attachedPeripherals[n].object end,
 }
 

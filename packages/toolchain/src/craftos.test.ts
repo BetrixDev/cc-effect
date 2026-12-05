@@ -10,6 +10,12 @@ const fixtures = join(import.meta.dirname, "..", "fixtures");
 const runFixture = (fixture: string, options: Parameters<typeof runOnCraftOS>[1] = {}) =>
   runOnCraftOS(build({ entry: join(fixtures, `${fixture}.ts`) }).code, { tickMs: 5, ...options });
 
+const traceOf = (run: { readonly output: string }) => {
+  const trace = run.output.split(/\r?\n/u);
+
+  return (label: string) => expect(trace.find((l) => l.startsWith(`${label}: `))?.slice(label.length + 2), run.output);
+};
+
 const withoutTime = (lines: ReadonlyArray<string>) =>
   lines.map((line) => line.replace(/^\d\d:\d\d:\d\d /u, ""));
 
@@ -63,9 +69,7 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
       seconds: 30,
     });
 
-    const trace = run.output.split(/\r?\n/u);
-    const line = (label: string) => trace.find((l) => l.startsWith(`${label}: `))?.slice(label.length + 2);
-    const traced = (label: string) => expect(line(label), run.output);
+    const traced = traceOf(run);
 
     traced("chest.size").toBe("ok 27");
 
@@ -102,5 +106,40 @@ describe.skipIf(!(await hasJdk()))("on a headless CC: Tweaked computer", () => {
     traced("sleep(0.1) in a generator body").toBe("starting");
 
     expect(run.screen).toContain("exit code 1");
+  });
+
+  it("finds, wraps and serves peripherals by kind, and maps a detach to PeripheralDetached", async () => {
+    const run = await runFixture("peripheral-core", {
+      peripherals: true,
+      ready: "core ready",
+      detach: [{ side: "left", at: 1500 }],
+      seconds: 20,
+    });
+
+    const traced = traceOf(run);
+
+    traced("Service layer").toBe("top");
+
+    traced("find(Monitor)").toBe("ok top");
+
+    traced("wrap(Monitor, left)").toBe("error PeripheralTypeMismatch");
+
+    traced("wrap(Monitor, nowhere)").toBe("error PeripheralNotFound");
+
+    traced("findAll(inventory)").toBe("ok left");
+
+    traced("generic(left).types").toBe("minecraft:chest,inventory");
+
+    traced("generic(left).call(size)").toBe("ok {27,}");
+
+    traced("generic(left).call(getItemDetail, 99)").toBe("error PeripheralCallError");
+
+    traced("textScale after setTextScale(2)").toBe("ok 2");
+
+    traced("after detach, generic(left).call(size)").toBe("error PeripheralDetached");
+
+    traced("after detach, find(inventory)").toBe("error PeripheralNotFound");
+
+    expect(run.monitor?.[0]).toMatch(/^from the Screen/u);
   });
 });

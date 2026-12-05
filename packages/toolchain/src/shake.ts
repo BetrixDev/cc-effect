@@ -16,6 +16,7 @@ interface Statement {
   readonly owners: ReadonlyArray<string>;
   readonly refs: ReadonlyArray<Ref>;
   readonly requires: string | undefined;
+  readonly reexports: string | undefined;
 }
 
 interface ParsedModule {
@@ -46,6 +47,27 @@ const rootOf = (node: Lua.Expression) => {
   }
 
   return current.type === "Identifier" ? { name: current.name, field } : undefined;
+};
+
+const STAR_LOCAL = "____export";
+
+/**
+ * The module an `export * from "m"` re-exports, as TSTL emits it: a `do` block requiring `m` into
+ * `____export`, then copying its fields into `____exports`.
+ */
+const reexportedModule = (statement: Lua.Statement) => {
+  if (statement.type !== "DoStatement" || statement.body.length !== 2) {
+    return undefined;
+  }
+
+  const [local, loop] = statement.body;
+
+  return local?.type === "LocalStatement" &&
+    local.variables.length === 1 &&
+    local.variables[0]?.name === STAR_LOCAL &&
+    loop?.type === "ForGenericStatement"
+    ? requiredModule(local.init[0])
+    : undefined;
 };
 
 const isNode = (value: unknown): value is Lua.Node =>
@@ -174,6 +196,22 @@ const parseModule = (source: string) => {
   };
 
   const describe = (statement: Lua.Statement) => {
+    const reexports = reexportedModule(statement);
+
+    if (reexports !== undefined) {
+      const reexport: Statement = {
+        start: statement.range?.[0] ?? 0,
+        end: statement.range?.[1] ?? 0,
+        root: false,
+        owners: [`reexport:${reexports}`],
+        refs: [],
+        requires: undefined,
+        reexports,
+      };
+
+      return reexport;
+    }
+
     const refs: Array<Ref> = [];
     let owners: ReadonlyArray<string | undefined> = [];
     let requires: string | undefined;
@@ -261,6 +299,7 @@ const parseModule = (source: string) => {
       owners: owners.filter((o) => o !== undefined),
       refs,
       requires,
+      reexports: undefined,
     };
 
     return described;
@@ -285,7 +324,8 @@ const parseModule = (source: string) => {
  * statement is kept if it has effects of its own (anything but a declaration, or an assignment or
  * class-setup call on a declaration), or if it declares or sets up something a kept statement
  * refers to: a local of its module, a field of its module's `____exports`, or a field of another
- * module through `local M = require("m")`. Any other use of a module table keeps all of it.
+ * module through `local M = require("m")`. A field a module doesn't set itself is looked for in the
+ * modules it re-exports (`export * from "m"`). Any other use of a module table keeps all of it.
  * Modules `shakeable` rejects (the program's own) keep every statement.
  */
 export const shake = (
@@ -307,7 +347,14 @@ export const shake = (
       found = shakeable(module)
         ? module_
         : {
-            statements: module_.statements.map((statement) => ({ ...statement, root: true })),
+            statements: module_.statements.map((statement) => ({
+              ...statement,
+              root: true,
+              refs:
+                statement.reexports === undefined
+                  ? statement.refs
+                  : [{ kind: "module" as const, module: statement.reexports, field: ALL }],
+            })),
             owned: module_.owned,
           };
 
@@ -315,6 +362,20 @@ export const shake = (
     }
 
     return found;
+  };
+
+  const provides = (module: string, key: string, seen: ReadonlySet<string> = new Set()): boolean => {
+    const found = moduleOf(module);
+
+    return (
+      found !== undefined &&
+      !seen.has(module) &&
+      (found.owned.has(key) ||
+        found.statements.some(
+          (statement) =>
+            statement.reexports !== undefined && provides(statement.reexports, key, new Set([...seen, module])),
+        ))
+    );
   };
 
   const mark = (module: string, index: number) => {
@@ -346,13 +407,31 @@ export const shake = (
       }
     }
 
+    const reexports = [...found.statements.entries()].filter(([, statement]) => statement.reexports !== undefined);
+
     if (key === `export:${ALL}`) {
       for (const i of found.statements.keys()) {
         mark(module, i);
       }
+
+      for (const [, statement] of reexports) {
+        reach(statement.reexports ?? "", key);
+      }
     } else if (key !== undefined) {
-      for (const i of found.owned.get(key) ?? []) {
+      const owned = found.owned.get(key);
+
+      for (const i of owned ?? []) {
         mark(module, i);
+      }
+
+      if (owned === undefined && key.startsWith("export:")) {
+        for (const [i, statement] of reexports) {
+          if (statement.reexports !== undefined && provides(statement.reexports, key)) {
+            mark(module, i);
+
+            reach(statement.reexports, key);
+          }
+        }
       }
     }
   };

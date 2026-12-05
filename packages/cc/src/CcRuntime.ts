@@ -39,9 +39,23 @@ const reportFailure = (cause: Cause.Cause<unknown>) =>
     : Effect.logError(cause);
 
 /**
- * Runs a program's main Effect with {@link layer} provided. A CC `terminate` event (Ctrl+T)
- * interrupts it, so finalizers run before it exits and "Terminated" is printed, as CC does. A
- * failure is logged through the CC logger and its exit code printed.
+ * Runs a program's main Effect with {@link layer} provided, plus `options.layer` (which may use
+ * `Term`) for the program's own services: `runMain(program, { layer: Storage.layer() })`. A
+ * service the program needs and nobody provides is a type error here. A CC `terminate` event
+ * (Ctrl+T) interrupts the program, so finalizers run before it exits and "Terminated" is printed,
+ * as CC does. A failure (the layer's too) is logged through the CC logger and its exit code printed.
  */
-export const runMain = <A, E>(effect: Effect.Effect<A, E, Term.Term>) =>
-  run(effect.pipe(Effect.tapCause(reportFailure), Effect.provide(layer)), { disableErrorReporting: true });
+export const runMain = <A, E, ROut = never, E2 = never>(
+  effect: Effect.Effect<A, E, Term.Term | NoInfer<ROut>>,
+  options?: { readonly layer?: Layer.Layer<ROut, E2, Term.Term> | undefined },
+) => {
+  const withLayer: Effect.Effect<A, E | E2, Term.Term | ROut> =
+    options?.layer === undefined ? effect : Effect.provide(effect, options.layer);
+
+  const reported = withLayer.pipe(Effect.tapCause(reportFailure));
+
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- options.layer provides ROut, which TypeScript can't subtract for a generic ROut
+  const provided = Effect.provide(reported, layer) as Effect.Effect<A, E | E2>;
+
+  run(provided, { disableErrorReporting: true });
+};

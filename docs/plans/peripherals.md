@@ -212,7 +212,7 @@ Lookup uses `peripheral.hasType`, so a chest matches both `Inventory` and `"mine
    reconnecting), typed attach/detach. Widen `CcRuntime.runMain`: an optional `{ layer }` whose
    layers may depend on `Term`, so `runMain(program, { layer: Storage.layer() })` works and a
    service nobody provided is a type error at `runMain`. Type test included.
-3. **Monitor.** Rebuild `Term.layerMonitor` (now `{ name? }`) and `UiRuntime`'s monitor lookup on
+3. **Monitor.** Rebuild `Term.layerMonitor` (now `monitorTerm({ name?, textScale? })`, next to the `Monitor` kind so the `Term` namespace stays small) and `UiRuntime`'s monitor lookup on
    it, removing the duplicated `namedMonitor`. The old `Peripheral.monitor` and `find(string)` go
    away (the package is private).
 4. **Inventory**: the first real user of yielding calls.
