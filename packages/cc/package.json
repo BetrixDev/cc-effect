@@ -2,33 +2,32 @@
   "name": "@cc-effect/cc",
   "version": "0.0.0",
   "private": true,
-  "description": "CC: Tweaked APIs (term, peripheral, rednet, turtle, ...) as typed Effects.",
+  "description": "CC: Tweaked as Effect services (Term, Peripheral, events as Streams), for programs built with @cc-effect/toolchain.",
   "files": [
-    "dist"
+    "src"
   ],
-  "main": "./dist/index.lua",
-  "types": "./dist/index.d.ts",
+  "type": "module",
+  "types": "./src/index.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "tstl": "./dist/index"
+      "types": "./src/index.ts"
     }
   },
   "scripts": {
-    "build": "tstl -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@cc-effect/runtime": "workspace:*"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@cc-effect/tsconfig": "workspace:*",
-    "@cc-effect/tstl-plugin": "workspace:*",
     "@jackmacwindows/cc-types": "catalog:",
     "@jackmacwindows/craftos-types": "catalog:",
     "@typescript-to-lua/language-extensions": "catalog:",
     "lua-types": "catalog:",
-    "typescript": "6.0.2",
-    "typescript-to-lua": "catalog:"
+    "typescript": "6.0.2"
+  },
+  "cc-effect": {
+    "source": "./src/index.ts"
   }
 }

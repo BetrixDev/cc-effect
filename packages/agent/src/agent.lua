@@ -117,7 +117,12 @@ local function makeEnv()
     log("error", table.concat(parts, " "))
     return printError(...)
   end
+  -- @cc-effect/cc's logger draws on the terminal and calls this, so Effect.log reaches the CLI too.
+  env.__ccEffectLog = function(level, text) log(level, text) end
   env.shell = shell
+  -- A fresh require/package per program, as the shell gives each program: otherwise modules a
+  -- program loaded stay cached in the agent's package.loaded and the next run reuses them.
+  env.require, env.package = require("cc.require").make(env, APP_DIR)
   return env
 end
 

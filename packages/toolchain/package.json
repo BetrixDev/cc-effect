@@ -1,0 +1,49 @@
+{
+  "name": "@cc-effect/toolchain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Compiles programs written against the real `effect` package to a single Lua file for CC: Tweaked.",
+  "files": [
+    "dist",
+    "lua",
+    "headless"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./craftos": {
+      "types": "./dist/craftos.d.ts",
+      "default": "./dist/craftos.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cc-effect/tstl-plugin": "workspace:*",
+    "@typescript-to-lua/language-extensions": "catalog:",
+    "effect": "catalog:",
+    "luaparse": "0.3.1",
+    "typescript": "6.0.2",
+    "typescript-to-lua": "catalog:",
+    "wasmoon": "1.16.0"
+  },
+  "devDependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@jackmacwindows/cc-types": "catalog:",
+    "@jackmacwindows/craftos-types": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/luaparse": "0.2.13",
+    "lua-types": "catalog:",
+    "vitest": "catalog:"
+  }
+}

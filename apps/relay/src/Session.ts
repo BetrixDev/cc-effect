@@ -22,6 +22,8 @@ export interface SessionCredentials {
 
 const AGENT_TAG_PREFIX = "agent:";
 
+const ignoringClosedPeer = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.asVoid(Effect.exit(effect));
+
 const decodeText = (message: string | Uint8Array) =>
   typeof message === "string" ? message : new TextDecoder().decode(message);
 
@@ -60,7 +62,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
       const tag = outbound.to.role === "dev" ? "dev" : `${AGENT_TAG_PREFIX}${outbound.to.id}`;
 
       for (const socket of yield* state.getWebSockets(tag)) {
-        yield* socket.send(outbound.frame);
+        yield* ignoringClosedPeer(socket.send(outbound.frame));
       }
     });
 
@@ -91,7 +93,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
           }
 
           for (const old of yield* state.getWebSockets("dev")) {
-            yield* old.close(4000, "replaced");
+            yield* ignoringClosedPeer(old.close(4000, "replaced"));
           }
 
           const [response] = yield* Cloudflare.upgrade({ tags: ["dev"] });
@@ -108,7 +110,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
         const id = ComputerId.make(computerId);
 
         for (const old of yield* state.getWebSockets(`${AGENT_TAG_PREFIX}${id}`)) {
-          yield* old.close(4000, "replaced");
+          yield* ignoringClosedPeer(old.close(4000, "replaced"));
         }
 
         const [response] = yield* Cloudflare.upgrade({ tags: ["agent", `${AGENT_TAG_PREFIX}${id}`] });
@@ -144,7 +146,7 @@ export default class Session extends Cloudflare.DurableObject<Session>()(
           yield* deliver(yield* agentLeft(agentId.value));
         }
 
-        yield* socket.close(code, reason);
+        yield* ignoringClosedPeer(socket.close(code, reason));
       }),
     });
   }),

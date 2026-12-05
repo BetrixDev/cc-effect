@@ -1,0 +1,11 @@
+{
+  "name": "@cc-effect/toolchain-fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Programs the toolchain's tests build and run. Not a workspace: dependencies resolve from the toolchain package.",
+  "type": "module",
+  "dependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "effect": "catalog:"
+  }
+}

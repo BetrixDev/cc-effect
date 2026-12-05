@@ -16,24 +16,27 @@ restarts the program, and logs and errors stream back to your terminal.
 
 ## Layout
 
-| Package                | Target | What                                                                            |
-| ---------------------- | ------ | ------------------------------------------------------------------------------- |
-| `apps/cli`             | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                       |
-| `apps/relay`           | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy           |
-| `packages/protocol`    | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                  |
-| `packages/relay-core`  | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
-| `packages/agent`       | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
-| `packages/runtime`     | Lua    | Effect-shaped runtime; fibers are coroutines driven by `os.pullEvent`           |
-| `packages/cc`          | Lua    | CC APIs as Effects (`Term`, `Peripheral`, ...)                                  |
-| `packages/tstl-plugin` | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
-| `packages/tsconfig`    | config | `base` (max strict), `node`, `worker`, `lua`                                    |
-| `examples/hello`       | Lua    | Smallest program                                                                |
+| Package                   | Target | What                                                                            |
+| ------------------------- | ------ | ------------------------------------------------------------------------------- |
+| `apps/cli`                | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                       |
+| `apps/relay`              | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy           |
+| `packages/protocol`       | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                  |
+| `packages/relay-core`     | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
+| `packages/agent`          | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
+| `packages/toolchain`      | build  | Compiles programs on the real `effect` to one Lua file; off-game emulator       |
+| `packages/cc`             | Lua    | CC as Effect services (`Term`, `Peripheral`, events as Streams, `runMain`)      |
+| `packages/ui`             | Lua    | `effect/ui` on the screen or a monitor: elements, layout, touch (`docs/ui.md`)  |
+| `packages/tstl-plugin`    | build  | Required TSTL patch (see `docs/tstl-findings.md`)                               |
+| `packages/tsconfig`       | config | `base` (max strict), `node`, `worker`, `lua`                                    |
+| `examples/hello`          | Lua    | Smallest program                                                                |
+| `examples/dashboard`      | Lua    | An `effect/ui` dashboard on a monitor (or the screen), with a ticking clock     |
+| `spikes/effect-on-cobalt` | Lua    | Spike: the real `effect` compiled to Lua, running on Cobalt (see its README)    |
 
 ## Commands
 
 ```sh
 bun install            # also runs `effect-tsgo patch --oxlint` (Effect LSP and lint rules)
-bun run build          # turbo: tstl-plugin, runtime, cc, example -> examples/hello/dist/main.lua
+bun run build          # turbo: tstl-plugin, toolchain, example -> examples/hello/dist/main.lua
 bun run lint           # oxlint (type-aware, includes TS errors); `bun run lint --fix` to autofix
 bun run format         # oxfmt; CI: `bunx oxfmt --check`
 bun run typecheck
@@ -52,12 +55,13 @@ bun run deploy         # relay via Alchemy (first: bun run --cwd apps/relay alch
 
 ## Status
 
-| Piece                                     | State                                                                        |
-| ----------------------------------------- | ---------------------------------------------------------------------------- |
-| Protocol, relay routing, agent render     | Implemented, unit-tested                                                     |
-| Lua runtime (`gen`, `sleep`, `pullEvent`) | Implemented, smoke-tested in a Lua VM (not yet in-game)                      |
-| `agent.lua`                               | Written, **not yet run in-game**                                             |
-| Relay Worker + Durable Object             | Type-checks, **not yet deployed**                                            |
-| `cc-effect dev`                           | Creates a session and prints the install command; watch/push/restart is TODO |
-| Local (in-process) relay for LAN          | TODO                                                                         |
-| Source-mapped tracebacks                  | TODO (TSTL already emits `.lua.map`)                                         |
+| Piece                                 | State                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Protocol, relay routing, agent render | Implemented, unit-tested                                                                          |
+| `agent.lua`                           | Works in game through the deployed relay; tested on a headless CC computer                        |
+| Relay Worker + Durable Object         | Deployed; the dev loop runs through it                                                            |
+| `cc-effect dev`                       | Watches, builds, pushes and restarts (hot reload); logs and errors stream back                    |
+| Local (in-process) relay for LAN      | TODO                                                                                              |
+| Source-mapped tracebacks              | TODO (TSTL already emits `.lua.map`)                                                              |
+| Real `effect` on CC                   | Works in game (`examples/hello` via `cc-effect dev`); 0.26–0.5 MB bundles; `docs/effect-on-cc.md` |
+| Effect UI (`@cc-effect/ui`)           | Runs on headless CC (screen and monitor, clicks, touches, subscriptions); not yet tried in game   |

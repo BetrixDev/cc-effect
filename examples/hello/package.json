@@ -2,24 +2,23 @@
   "name": "@cc-effect/example-hello",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "tstl -p tsconfig.json",
+    "build": "cc-effect build",
     "dev": "cc-effect dev",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@cc-effect/cc": "workspace:*",
-    "@cc-effect/runtime": "workspace:*"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@cc-effect/cli": "workspace:*",
     "@cc-effect/tsconfig": "workspace:*",
-    "@cc-effect/tstl-plugin": "workspace:*",
     "@jackmacwindows/cc-types": "catalog:",
     "@jackmacwindows/craftos-types": "catalog:",
     "@typescript-to-lua/language-extensions": "catalog:",
     "lua-types": "catalog:",
-    "typescript": "6.0.2",
-    "typescript-to-lua": "catalog:"
+    "typescript": "6.0.2"
   }
 }

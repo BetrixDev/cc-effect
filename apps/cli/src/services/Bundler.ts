@@ -7,10 +7,9 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcess } from "effect/process";
-import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
+import * as Toolchain from "@cc-effect/toolchain";
 
-/** TypeScriptToLua failed, or its bundle could not be read. */
+/** The program did not compile, or its bundle could not be written. */
 export class BuildFailed extends Schema.TaggedError<BuildFailed, { readonly brand: unique symbol }>()(
   "BuildFailed",
   {
@@ -28,35 +27,32 @@ export interface Bundle {
 
 const hashOf = (code: string) => createHash("sha256").update(code).digest("hex").slice(0, 16);
 
-/** Wraps TypeScriptToLua, shelling out to the project's own `tstl` so each project controls its versions. */
+/** Builds a project's `src/main.ts` with @cc-effect/toolchain into `dist/main.lua`, one file for the computer. */
 export class Bundler extends Context.Service<Bundler>()("cc-effect/Bundler", {
   make: Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner;
 
     const build = Effect.fn("Bundler.build")(function* (project: string) {
       const failed = (cause: unknown) => new BuildFailed({ project, cause });
 
-      const exitCode = yield* spawner
-        .exitCode(
-          ChildProcess.make("bun", ["run", "tstl", "-p", "tsconfig.json"], {
-            cwd: project,
-            stdout: "inherit",
-            stderr: "inherit",
-          }),
-        )
-        .pipe(Effect.mapError(failed));
+      const built = yield* Effect.try({
+        try: () => Toolchain.build({ entry: path.join(project, "src", "main.ts") }),
+        catch: failed,
+      });
 
-      if (exitCode !== 0) {
-        return yield* failed(`tstl exited with ${exitCode}`);
+      for (const warning of built.warnings) {
+        yield* Effect.logWarning(warning.text);
       }
 
       const outFile = path.join(project, "dist", "main.lua");
-      const code = yield* fs.readFileString(outFile).pipe(Effect.mapError(failed));
 
-      return { outFile, code, hash: hashOf(code) } satisfies Bundle;
-    }, Effect.scoped);
+      yield* fs.makeDirectory(path.dirname(outFile), { recursive: true }).pipe(Effect.mapError(failed));
+
+      yield* fs.writeFileString(outFile, built.code).pipe(Effect.mapError(failed));
+
+      return { outFile, code: built.code, hash: hashOf(built.code) } satisfies Bundle;
+    });
 
     const watch = (project: string) =>
       Stream.concat(

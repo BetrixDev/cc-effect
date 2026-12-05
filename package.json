@@ -5,12 +5,13 @@
     "packages": [
       "apps/*",
       "packages/*",
-      "examples/*"
+      "examples/*",
+      "spikes/*"
     ],
     "catalog": {
-      "effect": "4.1.7",
-      "@effect/platform-bun": "4.1.7",
-      "@effect/vitest": "4.1.7",
+      "effect": "4.2.0",
+      "@effect/platform-bun": "4.2.0",
+      "@effect/vitest": "4.2.0",
       "vitest": "^5.1.2",
       "alchemy": "2.0.0-beta.87",
       "@alchemy.run/cloudflare": "2.0.0-beta.87",
@@ -20,7 +21,7 @@
       "@jackmacwindows/cc-types": "^1.0.1",
       "@typescript-to-lua/language-extensions": "^1.19.0",
       "lua-types": "^2.15.0",
-      "@effect/platform-node": "4.1.7"
+      "@effect/platform-node": "4.2.0"
     }
   },
   "type": "module",

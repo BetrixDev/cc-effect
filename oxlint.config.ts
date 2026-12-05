@@ -11,7 +11,7 @@ const landmines = {
 export default defineConfig({
   extends: [cloudflare, effectStrict, landmines],
   env: cloudflare.env,
-  ignorePatterns: [...cloudflare.ignorePatterns, "**/dist/**", "**/.alchemy/**", "**/.turbo/**"],
+  ignorePatterns: [...cloudflare.ignorePatterns, "**/dist/**", "**/.alchemy/**", "**/.turbo/**", "spikes/**"],
   options: {
     typeAware: true,
     typeCheck: true,
@@ -26,14 +26,11 @@ export default defineConfig({
     "no-console": "error",
     "effecttsgo/unstable-api-usage": "off",
     "import/no-namespace": "off",
+    "landmines/no-explicit-return-types": "off",
   },
   overrides: [
     {
-      files: ["packages/runtime/src/internal/**"],
-      rules: { "typescript/no-unsafe-type-assertion": "off", "quality/no-unknown-returns": "off" },
-    },
-    {
-      files: ["packages/runtime/**", "packages/cc/**", "examples/**"],
+      files: ["packages/cc/**", "examples/**"],
       env: { builtin: true, browser: false, node: false },
     },
     {

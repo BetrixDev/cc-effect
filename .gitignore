@@ -14,3 +14,7 @@ coverage
 .DS_Store
 
 .cc-effect
+
+# Spike build output (effect source copy, Lua bundle, Cobalt jar)
+spikes/*/.work
+.craftos
