@@ -1,26 +1,26 @@
 import * as THREE from "three";
 
 /** A scene's spot in the world. Scenes are all built and running; switching only moves the camera. */
-export type StationId = "code" | "lua" | "ui" | "peripherals" | "rpc";
+export type StationId = "code" | "ui" | "peripherals" | "me" | "rpc";
 
 /** A computer in the world, each with its own terminal. */
-export type ComputerId = "code" | "lua" | "ui" | "peripherals" | "rpcClient" | "rpcServer";
+export type ComputerId = "code" | "ui" | "peripherals" | "me" | "rpcClient" | "rpcServer";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 const STATIONS: Readonly<Record<StationId, THREE.Vector3>> = {
   code: v(0, 0, 0),
-  lua: v(14, 0, -7),
-  ui: v(28, 0, -14),
-  peripherals: v(42, 0, -21),
+  ui: v(14, 0, -7),
+  peripherals: v(28, 0, -14),
+  me: v(42, 0, -21),
   rpc: v(56, 0, -28),
 };
 
 const SUBJECT: Readonly<Record<StationId, THREE.Vector3>> = {
   code: v(0, 0, 0),
-  lua: v(0.5, 0, 0),
   ui: v(1.5, 0.45, 0),
   peripherals: v(0, 0.45, 0),
+  me: v(1.2, 0.2, 0),
   rpc: v(2.3, 0.35, 0),
 };
 
@@ -28,18 +28,18 @@ type Extent = readonly [height: number, width: number];
 
 const FRAME: Readonly<Record<StationId, { landscape: Extent; portrait: Extent }>> = {
   code: { landscape: [2.7, 6.2], portrait: [4.2, 2.4] },
-  lua: { landscape: [2.9, 7], portrait: [4.4, 3.2] },
   ui: { landscape: [4.1, 10.2], portrait: [5.6, 5.2] },
   peripherals: { landscape: [3.6, 7.6], portrait: [5.2, 4] },
+  me: { landscape: [3.4, 9], portrait: [5.2, 4.8] },
   rpc: { landscape: [3.9, 12.5], portrait: [5.6, 6.4] },
 };
 
 /** Every computer: the station it belongs to and its block offset there. */
 export const COMPUTERS: ReadonlyArray<{ id: ComputerId; station: StationId; at: THREE.Vector3 }> = [
   { id: "code", station: "code", at: v(0, 0, 0) },
-  { id: "lua", station: "lua", at: v(0, 0, 0) },
   { id: "ui", station: "ui", at: v(0, 0, 0) },
   { id: "peripherals", station: "peripherals", at: v(0, 0, 0) },
+  { id: "me", station: "me", at: v(0, 0, 0) },
   { id: "rpcClient", station: "rpc", at: v(0, 0, 0) },
   { id: "rpcServer", station: "rpc", at: v(3, 0, 0) },
 ];

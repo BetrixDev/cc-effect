@@ -1,13 +1,14 @@
 import { animate, stagger } from "animejs";
 import * as THREE from "three";
 import { boxMaterials, screenMaterial } from "./materials";
+import { MeNetwork } from "./me";
 import { chestKit } from "./models";
 import { finished } from "./runners";
 import { Dashboard, Terminal } from "./screens";
 import type { DashState } from "./screens";
 import { COMPUTERS, FOV, shotFor, stationPoint } from "./stations";
 import type { ComputerId, StationId } from "./stations";
-import { computerFaces, diskDriveFaces, MONITOR_FRAME, monitorFaces, SCREEN_WELL } from "./textures";
+import { computerFaces, MONITOR_FRAME, monitorFaces, SCREEN_WELL } from "./textures";
 
 type RpcComputer = "rpcClient" | "rpcServer";
 
@@ -27,9 +28,9 @@ export class World {
   /** Each computer's terminal, for programs to print to. */
   readonly terminals: Readonly<Record<ComputerId, Terminal>> = {
     code: new Terminal(),
-    lua: new Terminal(),
     ui: new Terminal(),
     peripherals: new Terminal(),
+    me: new Terminal(),
     rpcClient: new Terminal(),
     rpcServer: new Terminal(),
   };
@@ -51,6 +52,9 @@ export class World {
     RpcComputer,
     { position: THREE.Vector3; material: THREE.MeshBasicMaterial }
   >();
+  /** The Advanced Peripherals scene's ME Bridge and drive. */
+  readonly me = new MeNetwork(stationPoint("me", v(1, 0, 0)));
+
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private readonly boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
@@ -81,7 +85,7 @@ export class World {
 
     this.addComputers();
 
-    this.addDiskDrive();
+    this.addMeNetwork();
 
     this.addMonitor();
 
@@ -179,12 +183,10 @@ export class World {
     }
   }
 
-  private addDiskDrive() {
-    const mats = boxMaterials(diskDriveFaces());
+  private addMeNetwork() {
+    this.disposables.push(this.me);
 
-    this.disposables.push(...mats);
-
-    this.block(mats, stationPoint("lua", v(1, 0, 0)));
+    this.scene.add(this.me.group);
   }
 
   private addMonitor() {

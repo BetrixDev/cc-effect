@@ -138,44 +138,6 @@ const runDashboard: Program = async (run, world) => {
   }
 };
 
-const runLua: Program = async (run, world) => {
-  const term = world.terminals.lua;
-
-  for (;;) {
-    term.set([[{ text: "CraftOS 1.9", color: CC.yellow }], "> ls"]);
-
-    await run.wait(900);
-
-    term.print([{ text: "rom", color: CC.green }, { text: "  main.lua" }]);
-
-    await run.wait(800);
-
-    term.print("> main");
-
-    await run.wait(1100);
-
-    term.clear();
-
-    await run.wait(450);
-
-    term.print("Hello from Effect!", CC.yellow);
-
-    for (let tick = 1; tick <= 3; tick++) {
-      await run.wait(1000);
-
-      term.print(logLine(`tick ${tick}`));
-    }
-
-    await run.wait(400);
-
-    term.print("> ");
-
-    await run.wait(2800);
-
-    await run.step(world.flicker("lua"));
-  }
-};
-
 const STOCK: Array<[item: string, count: number, rate: number]> = [
   ["cobblestone", 2304, 64],
   ["oak log", 512, 16],
@@ -206,7 +168,67 @@ const runStorage: Program = async (run, world) => {
 
     drawBoard(world);
 
+    world.terminals.me.set(["> advanced-peripherals", chat("Steve", "!stock iron_ingot")]);
+
     await run.wait(5000);
+  }
+};
+
+const chat = (player: string, message: string): TermLine => [
+  { text: `<${player}> `, color: CC.lightGrey },
+  { text: message },
+];
+
+const reply = (text: string, color: string): TermLine => [
+  { text: "[ME] ", color: CC.lightBlue },
+  { text, color },
+];
+
+const CRAFT_EVENTS = ["CALCULATION_STARTED", "CRAFTING_STARTED", "JOB_DONE"];
+
+const runMe: Program = async (run, world) => {
+  const term = world.terminals.me;
+  let iron = 1284;
+  let job = 7;
+
+  for (;;) {
+    term.set(["> advanced-peripherals"]);
+
+    await run.wait(1200);
+
+    term.print(chat("Steve", "!stock iron_ingot"));
+
+    await run.step(world.me.query());
+
+    term.print(reply(`Iron Ingot: ${iron}`, CC.green));
+
+    await run.wait(1800);
+
+    term.print(chat("Steve", "!craft piston 16"));
+
+    await run.step(world.me.query());
+
+    term.print(reply(`job ${job}: 16x piston`, CC.yellow));
+
+    for (const [i, event] of CRAFT_EVENTS.entries()) {
+      if (i === CRAFT_EVENTS.length - 1) {
+        await run.step(world.me.craft(1700));
+      } else {
+        await run.wait(700);
+      }
+
+      term.print(`  ${event}`, CC.orange);
+    }
+
+    await run.wait(300);
+
+    term.print(reply("Crafted 16x piston", CC.green));
+
+    iron -= 16 + Math.round(Math.random() * 8);
+
+    job += 1;
+
+    await run.wait(3500);
   }
 };
 
@@ -269,9 +291,9 @@ const runRpc: Program = async (run, world) => {
 /** What each scene's computers do while the scene is on screen. */
 export const PROGRAM_RUNNERS: Record<StationId, Program> = {
   code: runHello,
-  lua: runLua,
   ui: runDashboard,
   peripherals: runStorage,
+  me: runMe,
   rpc: runRpc,
 };
 
@@ -281,11 +303,11 @@ export const showIdle = (world: World) => {
 
   world.terminals.code.set([os, "> main"]);
 
-  world.terminals.lua.set([os, "> ls"]);
-
   world.terminals.ui.set(["> dashboard", [{ text: "monitor_0 3x2", color: CC.lightBlue }]]);
 
   drawBoard(world);
+
+  world.terminals.me.set(["> advanced-peripherals", chat("Steve", "!stock iron_ingot")]);
 
   world.terminals.rpcClient.set(["> modem-rpc", logLine("role: client")]);
 

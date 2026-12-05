@@ -26,12 +26,6 @@ const SCENES: ReadonlyArray<Scene> = [
     icon: icons.prompt,
   },
   {
-    id: "lua",
-    name: "Effect → Lua",
-    caption: "The real Effect library, compiled to Lua and bundled into one file.",
-    icon: icons.lambda,
-  },
-  {
     id: "ui",
     name: "Effect UI",
     caption: "Monitor dashboards built from components, messages and subscriptions.",
@@ -42,6 +36,13 @@ const SCENES: ReadonlyArray<Scene> = [
     name: "Typed peripherals",
     caption: "Every peripheral is a typed Effect service. Scan every chest at once.",
     icon: icons.chest,
+  },
+  {
+    id: "me",
+    name: "Advanced Peripherals",
+    caption:
+      "Typed handles for every Advanced Peripherals block. Check stock and autocraft through an ME Bridge.",
+    icon: icons.bridge,
   },
   {
     id: "rpc",

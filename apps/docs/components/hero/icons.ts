@@ -52,23 +52,6 @@ export const icons = {
     ],
     { a: "#7fcc19" },
   ),
-  lambda: icon(
-    [
-      "............",
-      "..aa........",
-      "....a.......",
-      ".....a......",
-      ".....a......",
-      "....a.a.....",
-      "....a.a.....",
-      "...a...a....",
-      "...a...a....",
-      "..a.....a...",
-      "..a......aa.",
-      "............",
-    ],
-    { a: "#b266e5" },
-  ),
   monitor: icon(
     [
       "............",
@@ -102,6 +85,23 @@ export const icons = {
       "............",
     ],
     { b: "#5a4630", w: "#9c7a4c", y: "#dede6c" },
+  ),
+  bridge: icon(
+    [
+      "............",
+      ".kkkkkkkkkk.",
+      ".kcccdddddk.",
+      ".kcscpppddk.",
+      ".kcccddpddk.",
+      ".kdddddpddk.",
+      ".kdddddpddk.",
+      ".kdddddccck.",
+      ".kdddddcsck.",
+      ".kdddddccck.",
+      ".kkkkkkkkkk.",
+      "............",
+    ],
+    { k: "#1c1f27", d: "#3f4655", c: "#5ee6e0", s: "#0c0d11", p: "#9a6ff0" },
   ),
   antenna: icon(
     [

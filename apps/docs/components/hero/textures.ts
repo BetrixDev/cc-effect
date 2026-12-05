@@ -2,7 +2,8 @@ import { draw, stamp } from "./pixels";
 import type { BoxCanvases, Palette } from "./pixels";
 import { rgb } from "./pixels";
 
-const casing = () => [
+/** A plain 16×16 block face: a dark outline with a bevelled light edge. */
+export const casing = () => [
   "KKKKKKKKKKKKKKKK",
   "KHHHHHHHHHHHHHLK",
   ...Array.from({ length: 12 }, () => "KHLLLLLLLLLLLLMK"),
@@ -80,31 +81,6 @@ export const computerFaces = (): BoxCanvases => {
     draw(computerFront(), GREY, 4),
     draw(casing(), GREY, 5),
   ];
-};
-
-const driveFront = () => {
-  const rows = casing();
-
-  stamp(rows, 4, 3, "KKKKKKKKKK");
-
-  stamp(rows, 5, 3, "KSSSSSSSSK");
-
-  stamp(rows, 6, 3, "KKKKKKKKKK");
-
-  stamp(rows, 9, 9, "DD");
-
-  stamp(rows, 10, 9, "DD");
-
-  stamp(rows, 12, 12, "G");
-
-  return rows;
-};
-
-/** Faces of a disk drive. */
-export const diskDriveFaces = (): BoxCanvases => {
-  const c = draw(casing(), GREY, 21);
-
-  return [c, c, draw(computerTop(), GREY, 22), c, draw(driveFront(), GREY, 23), c];
 };
 
 type Edges = { top: boolean; bottom: boolean; left: boolean; right: boolean };
