@@ -29,12 +29,14 @@ import java.util.List;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor] [--http [game]]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
  * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --http} enables the HTTP and
  * websocket APIs, allowed to reach the local network; {@code --http game} uses the game's default
- * rules instead (public addresses only).
+ * rules instead (public addresses only). With {@code --ready}, event times count from the tick the
+ * text first shows on the screen or monitor (so a program that is slow to start misses none);
+ * {@code --until} ends the run ({@code done}) once its text shows.
  *
  * <p>Prints the screen as it was just before shutdown (and the monitor's), the computer's
  * {@code trace.txt} if the program wrote one, then {@code [headless] <how it ended> after <ms>}.
@@ -79,6 +81,8 @@ public final class HeadlessComputer {
         var coreJar = new File(options.get("core"));
         var seconds = Double.parseDouble(options.getOrDefault("seconds", "10"));
         var tickMs = Long.parseLong(options.getOrDefault("tick-ms", "50"));
+        var ready = options.get("ready");
+        var until = options.get("until");
         var events = options.containsKey("events") ? readEvents(Path.of(options.get("events"))) : List.<ScheduledEvent>of();
 
         var root = Files.createTempDirectory("cc-headless");
@@ -113,6 +117,7 @@ public final class HeadlessComputer {
         var start = System.nanoTime();
         var gameMs = 0L;
         var nextEvent = 0;
+        var eventsFrom = ready == null ? 0L : -1L;
         var started = false;
         var ending = "timed out";
         var screen = snapshot(terminal);
@@ -121,7 +126,7 @@ public final class HeadlessComputer {
         computer.turnOn();
 
         while ((System.nanoTime() - start) / 1_000_000 <= seconds * 1000) {
-            while (nextEvent < events.size() && events.get(nextEvent).at() <= gameMs) {
+            while (eventsFrom >= 0 && nextEvent < events.size() && eventsFrom + events.get(nextEvent).at() <= gameMs) {
                 var event = events.get(nextEvent++);
                 computer.queueEvent(event.name(), event.args());
             }
@@ -133,6 +138,11 @@ public final class HeadlessComputer {
                 started = true;
                 screen = snapshot(terminal);
                 if (monitor != null) monitorScreen = snapshot(monitor.getTerminal());
+                if (eventsFrom < 0 && shows(ready, screen, monitorScreen)) eventsFrom = gameMs;
+                if (until != null && shows(until, screen, monitorScreen)) {
+                    ending = "done";
+                    break;
+                }
             } else if (started) {
                 ending = "shut down";
                 break;
@@ -181,6 +191,11 @@ public final class HeadlessComputer {
         var lines = new ArrayList<String>();
         for (var y = 0; y < terminal.getHeight(); y++) lines.add(terminal.getLine(y).toString());
         return lines;
+    }
+
+    private static boolean shows(String text, List<String> screen, List<String> monitorScreen) {
+        return screen.stream().anyMatch(line -> line.contains(text))
+            || (monitorScreen != null && monitorScreen.stream().anyMatch(line -> line.contains(text)));
     }
 
     private static void printScreen(String name, List<String> screen) {

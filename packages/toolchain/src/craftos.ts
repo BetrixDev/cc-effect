@@ -91,7 +91,7 @@ export const prepareCraftOS = async (dir = defaultCraftOSDir) => {
 
 /** How a run on a headless CC computer went. */
 export interface CraftOSRun {
-  readonly ending: "shut down" | "timed out";
+  readonly ending: "shut down" | "done" | "timed out";
   readonly screen: ReadonlyArray<string>;
   readonly monitor: ReadonlyArray<string> | undefined;
   readonly output: string;
@@ -121,8 +121,10 @@ const eventLine = ({ at, event: [name, ...params] }: ScheduledEvent) =>
  * shell on Cobalt, with its yield timeout and 1 MB disk. Needs a JDK; `prepareCraftOS` downloads
  * the rest. Events are queued at the given ms of game time; `tickMs` below 50 runs game time faster
  * than real time; `http` enables CC's HTTP and websocket APIs for the local network
- * (`"game"`: the game's default rules, public addresses only). The computer
- * shuts down when the program returns, or after `seconds`.
+ * (`"game"`: the game's default rules, public addresses only). With `ready`, event times count
+ * from when that text first shows on the screen or monitor, so a program slow to start misses none.
+ * The computer shuts down when the program returns, once `until`'s text shows (`"done"`), or after
+ * `seconds`.
  */
 export const runOnCraftOS = async (
   code: string,
@@ -132,6 +134,8 @@ export const runOnCraftOS = async (
     readonly http?: boolean | "game" | undefined;
     readonly seconds?: number | undefined;
     readonly tickMs?: number | undefined;
+    readonly ready?: string | undefined;
+    readonly until?: string | undefined;
     readonly dir?: string | undefined;
   } = {},
 ) => {
@@ -165,6 +169,8 @@ export const runOnCraftOS = async (
       ...(options.monitor === true ? ["--monitor"] : []),
       ...(options.http === true ? ["--http"] : []),
       ...(options.http === "game" ? ["--http", "game"] : []),
+      ...(options.ready === undefined ? [] : ["--ready", options.ready]),
+      ...(options.until === undefined ? [] : ["--until", options.until]),
     ];
 
     const { stdout } = await run("java", args, { maxBuffer: 16 * 1024 * 1024 });
@@ -172,7 +178,11 @@ export const runOnCraftOS = async (
     const lines = stdout.split(/\r?\n/u);
 
     const result: CraftOSRun = {
-      ending: stdout.includes("[headless] shut down") ? "shut down" : "timed out",
+      ending: stdout.includes("[headless] shut down")
+        ? "shut down"
+        : stdout.includes("[headless] done")
+          ? "done"
+          : "timed out",
       screen: screenAfter(lines, "computer") ?? [],
       monitor: screenAfter(lines, "monitor"),
       output: stdout,

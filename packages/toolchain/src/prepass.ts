@@ -31,6 +31,11 @@ const importBindingCount = (sf: ts.SourceFile) =>
     return n + (clause.name === undefined ? 0 : 1) + namedCount;
   }, 0);
 
+const SUBPATH_IMPORTS = new Map([
+  ["#ui/dev", "ui/internal/devOff"],
+  ["#ui/hot", "ui/html/internal/hotOff"],
+]);
+
 const selfImportTarget = (root: string, file: string, subpath: string | undefined) => {
   const target = join(root, subpath ?? "index");
 
@@ -46,6 +51,15 @@ const selfImportTarget = (root: string, file: string, subpath: string | undefine
  * Source-level rewrites of one `effect` module, for what must happen before type-checking:
  * - `IArguments` becomes `ReadonlyArray<any>`, so TSTL indexes `arguments` as a 1-based array.
  * - Imports of the package by its own name (`"effect/Cause"`) point at the source copy.
+ * - Its subpath imports (`"#ui/dev"`, `"#ui/hot"`) point at their production modules.
+ * - `MutableList` no longer clears a taken slot (`array[offset] = undefined`): in Lua that leaves a
+ *   hole, `#array` shrinks, and the next append overwrites a slot behind the read offset, so a
+ *   Queue loses every message after its first waiting take. The bucket is released when emptied.
+ * - `Stream.tick` emits `true` rather than `undefined`: a Lua table can't hold `nil`, so its chunk
+ *   `[undefined]` was empty and the stream never emitted.
+ * - `effect/ui`'s optional calls of another module's `export let loaded` (`subscriptionCore.loaded?.(inst)`)
+ *   read it into a local first: TSTL emits that call on the calling module's own exports, so
+ *   subscriptions and head entries never ran.
  * - In modules with more than 90 private top-level bindings, those get `export`, so TSTL emits
  *   them as fields instead of locals (Lua allows 200 locals per function; TSTL decides from symbols).
  */
@@ -55,6 +69,16 @@ export const prepareSource = (text: string, file: string, root: string) => {
     .replaceAll(
       /from "effect(?:\/([^"]+))?"/gu,
       (_match, subpath: string | undefined) => `from "${selfImportTarget(root, file, subpath)}"`,
+    )
+    .replaceAll(
+      /from "(#ui\/(?:dev|hot))"/gu,
+      (_match, name: string) => `from "${selfImportTarget(root, file, SUBPATH_IMPORTS.get(name))}"`,
+    )
+    .replaceAll(/if \((\w+(?:\.\w+)?)\.mutable\) \1\.array\[\1\.offset\] = undefined as any/gu, "")
+    .replaceAll("Arr.of<void>(undefined)", "Arr.of<void>(true as unknown as void)")
+    .replaceAll(
+      /\b(\w+)\.loaded\?\.\(([^()]*)\)/gu,
+      "{ const loadedRun = $1.loaded; if (loadedRun !== undefined) loadedRun($2) }",
     );
 
   const sf = ts.createSourceFile(file, out, ts.ScriptTarget.ESNext, true);

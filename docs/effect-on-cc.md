@@ -33,4 +33,10 @@ them.
      computer.
    - Report TSTL bugs upstream (`arguments`, anonymous class crash, local limit) and the Cobalt
      local-limit difference.
-7. **Effect UI on monitors** on top of that.
+7. **Effect UI on monitors.** Done on the headless computer: `effect` 4.2.0 ships the UI core as
+   `effect/ui`, and `@cc-effect/ui` ([`ui.md`](ui.md)) hosts it on the screen or a monitor, with
+   `box`/`text`/`button`/`meter` elements, flex-style layout in CC colours, row-diffed `blit`
+   drawing, clicks and touches as `press`, and subscriptions. `examples/dashboard` runs it under
+   `cc-effect dev`. Getting there fixed three toolchain bugs that any program could hit: Queues lost
+   messages (so `Stream.merge` broke), `Stream.tick` never emitted, and modules that register
+   themselves on import (`effect/ui/Subscription`) never ran. Next: try the dashboard in a world.
