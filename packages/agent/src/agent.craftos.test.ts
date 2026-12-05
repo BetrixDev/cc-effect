@@ -15,6 +15,8 @@ interface Received {
   readonly _tag: string;
   readonly text?: string;
   readonly ok?: boolean;
+  readonly reqId?: string;
+  readonly value?: string;
   readonly protocol?: number;
   readonly kind?: string;
   readonly authorised: boolean;
@@ -76,6 +78,8 @@ const devServer = async (program: string, pushes: number) => {
       } else if (message._tag === "Log" && message.text === "tick 1" && pushed < pushes) {
         push();
       } else if (message._tag === "ProgramExited") {
+        send({ _tag: "Eval", reqId: "saved", code: 'return fs.exists("/.cc-effect/program")' });
+      } else if (message._tag === "EvalResult" && message.reqId === "saved") {
         send({ _tag: "Eval", reqId: "shutdown", code: "os.shutdown()" });
       }
     });
@@ -125,6 +129,11 @@ describe.skipIf(!(await hasJdk()))("agent.lua on a headless CC: Tweaked computer
 
       expect(logs).toStrictEqual(["tick 1", "tick 2", "tick 3"]);
       expect(dev.received).toContainEqual(expect.objectContaining({ _tag: "ProgramExited", ok: true }));
+
+      expect(dev.received).toContainEqual(
+        expect.objectContaining({ _tag: "EvalResult", reqId: "saved", value: "true" }),
+      );
+
       expect(run.screen).toContain("ticker started");
     } finally {
       dev.close();
@@ -144,5 +153,36 @@ describe.skipIf(!(await hasJdk()))("agent.lua on a headless CC: Tweaked computer
     } finally {
       dev.close();
     }
+  });
+
+  it("runs the last program on boot with no relay reachable", async () => {
+    const agent = renderAgent({
+      relayWsUrl: "ws://127.0.0.1:1/ws",
+      agentSecret: "secret",
+      installUrl: "http://127.0.0.1:1/agent.lua",
+    });
+
+    const bootPreviouslyProgrammedComputer = `
+      local function write(path, text)
+        fs.makeDir(fs.getDir(path))
+        local f = fs.open(path, "w")
+        f.write(text)
+        f.close()
+      end
+      write("/.cc-effect/agent.lua", ${JSON.stringify(agent)})
+      write("/.cc-effect/program", textutils.serialise({ entry = "main.lua", args = { "offline" } }))
+      write("/app/main.lua", "print('ran ' .. ... .. ' without dev')")
+      shell.run("/.cc-effect/agent.lua")
+    `;
+
+    const run = await runOnCraftOS(bootPreviouslyProgrammedComputer, {
+      http: true,
+      tickMs: 5,
+      seconds: 20,
+      until: "without dev",
+    });
+
+    expect(run.ending).toBe("done");
+    expect(run.screen).toContain("ran offline without dev");
   });
 });

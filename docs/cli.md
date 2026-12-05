@@ -33,6 +33,11 @@ bun apps/cli/src/main.ts dev --relay <relay-url> --project examples/hello
 
 The program lives at `/app/<entry>` on the computer (`--entry`, default `main.lua`).
 
+Each `Restart` is saved to `/.cc-effect/program` on the computer. On boot the agent runs that program
+first, then connects in the background, so a computer keeps running its last program with no `cc-effect dev`
+or relay around. Once dev is back it pushes any newer build and restarts the program as usual. A `Stop`
+clears the saved program.
+
 Frames to agents are pure ASCII: the relay escapes non-ASCII as `\uXXXX` (`asciiJson` in the protocol
 package) because CC strings are bytes, and CC's JSON decoder rebuilds UTF-8 from the escapes. Chunks are a
 quarter of `MAX_FRAME_BYTES` so even a fully escaped chunk stays under CC's 128 KiB message limit.

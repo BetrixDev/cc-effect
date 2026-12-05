@@ -10,6 +10,8 @@
 --   * run the user program as a coroutine under our own event loop, so it
 --     can be killed/restarted without dropping the connection
 --   * forward print/log output and errors (with tracebacks) to the dev CLI
+--   * remember the last program it was told to run and start it on boot,
+--     before (and whether or not) the dev CLI is reachable
 --
 -- Keep this file dependency-free and small: it is the only thing a user ever
 -- installs by hand.
@@ -22,6 +24,7 @@ local PROTOCOL = 1
 local ROOT = "/.cc-effect"
 local AGENT_PATH = ROOT .. "/agent.lua"
 local MANIFEST_PATH = ROOT .. "/manifest"
+local PROGRAM_PATH = ROOT .. "/program"  -- { entry, args } of the last Restart
 local APP_DIR = "/app"
 
 -- ---------------------------------------------------------------------------
@@ -73,6 +76,22 @@ end
 local function writeManifest(manifest)
   local f = fs.open(MANIFEST_PATH, "w")
   f.write(textutils.serialise(manifest))
+  f.close()
+end
+
+local function readProgram()
+  if not fs.exists(PROGRAM_PATH) then return nil end
+  local f = fs.open(PROGRAM_PATH, "r")
+  local data = textutils.unserialise(f.readAll())
+  f.close()
+  if type(data) ~= "table" or type(data.entry) ~= "string" then return nil end
+  return data
+end
+
+local function writeProgram(entry, args)
+  fs.makeDir(ROOT)
+  local f = fs.open(PROGRAM_PATH, "w")
+  f.write(textutils.serialise({ entry = entry, args = args or {} }))
   f.close()
 end
 
@@ -201,13 +220,20 @@ function handlers.DeleteFile(msg)
   writeManifest(manifest)
 end
 
-function handlers.Restart(msg)
-  startProgram(msg.entry, msg.args)
-  -- Kick the new coroutine so it runs up to its first yield.
+-- Starts a program and kicks the new coroutine so it runs up to its first yield.
+local function runProgram(entry, args)
+  startProgram(entry, args)
   resumeProgram(table.pack("cc_effect_start"))
 end
 
+function handlers.Restart(msg)
+  writeProgram(msg.entry, msg.args)
+  runProgram(msg.entry, msg.args)
+end
+
 function handlers.Stop()
+  -- An explicit stop also means "don't start it on the next boot".
+  fs.delete(PROGRAM_PATH)
   stopProgram()
   status("program stopped")
   send({ _tag = "ProgramExited", ok = false })
@@ -239,6 +265,10 @@ end
 
 local function connect()
   if connecting or ws then return end
+  if not (http and http.websocketAsync) then
+    status("HTTP is disabled on this computer; running offline")
+    return
+  end
   connecting = true
   http.websocketAsync(WS_URL, { Authorization = "Bearer " .. AGENT_SECRET })
 end
@@ -271,6 +301,14 @@ end
 
 local function main()
   install()
+
+  -- Run the last program we were given straight away: it keeps working with no dev CLI or relay
+  -- around. When dev connects it pushes any newer build and sends Restart, as usual.
+  local saved = readProgram()
+  if saved and fs.exists(fs.combine(APP_DIR, saved.entry)) then
+    runProgram(saved.entry, saved.args)
+  end
+
   status("connecting to relay (computer #" .. os.getComputerID() .. ")")
   connect()
 
