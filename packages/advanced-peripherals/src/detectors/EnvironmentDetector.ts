@@ -5,8 +5,8 @@ import { cooldown, fuel } from "../internal/abilities.ts";
 import type { Fuel } from "../internal/abilities.ts";
 import { attempt } from "../internal/call.ts";
 import type { ApFailure } from "../internal/call.ts";
-import { opt, tagsOf } from "../internal/fields.ts";
-import type { Entity } from "../types/stacks.ts";
+import { entity } from "../internal/entity.ts";
+import type { Entity } from "../types/entities.ts";
 
 /** The moon's phase, 0 (full) to 7 (waxing gibbous). */
 export type MoonPhase = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -70,33 +70,6 @@ export interface EnvironmentDetector {
 }
 
 const phase = Lua.literal(0, 1, 2, 3, 4, 5, 6, 7);
-
-const entity: Lua.Decoder<Entity> = (value) =>
-  Option.flatMap(Lua.record(value), (raw) => {
-    const get = Lua.at(raw);
-
-    return Option.map(
-      Option.all({
-        id: get("id", Lua.number),
-        uuid: get("uuid", Lua.string),
-        name: get("name", Lua.string),
-        isGlowing: get("isGlowing", Lua.boolean),
-        isInWall: get("isInWall", Lua.boolean),
-        canFreeze: get("canFreeze", Lua.boolean),
-        x: get("x", Lua.number),
-        y: get("y", Lua.number),
-        z: get("z", Lua.number),
-      }),
-      (fields) => ({
-        ...fields,
-        tags: tagsOf(raw),
-        health: opt(raw, "health", Lua.number),
-        maxHealth: opt(raw, "maxHealth", Lua.number),
-        isBaby: opt(raw, "baby", Lua.boolean),
-        raw,
-      }),
-    );
-  });
 
 export const EnvironmentDetector = Peripheral.kind(
   ["environment_detector", "environmentDetector"],

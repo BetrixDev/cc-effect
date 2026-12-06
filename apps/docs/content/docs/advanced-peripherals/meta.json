@@ -1,4 +1,4 @@
 {
   "title": "Advanced Peripherals",
-  "pages": ["index", "chat-box", "player-detector", "storage", "world", "inventory", "colonies"]
+  "pages": ["index", "chat-box", "player-detector", "storage", "world", "inventory", "colonies", "turtles"]
 }

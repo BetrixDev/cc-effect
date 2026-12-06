@@ -1,9 +1,12 @@
 import * as Data from "effect/Data";
 
+export type { ApFailure } from "../internal/call.ts";
+
 /**
  * Why an Advanced Peripherals call failed, as AP reports it: one of AP's status constants, a
  * message of a peripheral's own, or anything else AP may add (`string`). Listed by peripheral:
- * storage systems, Inventory Manager, Chat Box, Environment Detector, scanners, NBT Storage, fuel.
+ * storage systems, Inventory Manager, Chat Box, Environment Detector, scanners, NBT Storage, fuel,
+ * automata cores.
  */
 export type ApReason =
   | "NOT_CONNECTED"
@@ -36,6 +39,28 @@ export type ApReason =
   | "JSON size is bigger than allowed"
   | "Not enough fuel for operation"
   | "This peripheral has no fuel at all"
+  | "Too small fuel consumption rate"
+  | "Too big fuel consumption rate"
+  | "Fuel consumption is disabled, why do you even need this?"
+  | "COMPASS_NOT_EQUIPPED"
+  | "OUT_OF_RANGE"
+  | "EMPTY_SLOT"
+  | "EVENT_CANCELED"
+  | "NOT_BLOCK"
+  | "CANNOT_PLACE"
+  | "Nothing to take"
+  | "Well, you should feed correct mechanical soul!"
+  | "Cannot add new point, limit reached"
+  | "Cannot find point to delete"
+  | "Cannot find point to teleport"
+  | "Cannot teleport to location"
+  | "Incorrect world for this upgrade"
+  | "Move forbidden"
+  | "Nothing found"
+  | "Another entity already captured"
+  | "Unsuitable entity"
+  | "No entity is stored"
+  | "Problem with entity unpacking"
   | (string & {});
 
 /** An Advanced Peripherals method returned a failure (`nil, reason`, or a value with a reason). */
@@ -46,12 +71,12 @@ export class ApError extends Data.TaggedError("ApError")<{
 }> {}
 
 /**
- * A rate-limited operation (a Chat Box message, a Geo Scanner or Environment Detector scan) is on
- * cooldown: retry it later, e.g. `Effect.retry({ while: (e) => e._tag === "ApCooldown", schedule })`.
+ * A rate-limited operation (a Chat Box message, a Geo Scanner or Environment Detector scan, an
+ * automata core's dig or warp) is on cooldown: retry it later, e.g. `Effect.retry({ while: (e) => e._tag === "ApCooldown", schedule })`.
  */
 export class ApCooldown extends Data.TaggedError("ApCooldown")<{
   readonly peripheral: string;
   readonly method: string;
-  /** AP's name for the operation, e.g. `chatMessage`, `scanBlocks`. */
+  /** AP's name for the operation, e.g. `chatMessage`, `scanBlocks`, `dig`, `warp`. */
   readonly operation: string;
 }> {}

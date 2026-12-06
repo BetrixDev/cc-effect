@@ -1,0 +1,89 @@
+---
+title: Turtles and pocket computers
+description: The Compass, Chunky and automata core upgrades, and AP blocks as turtle and pocket upgrades.
+---
+
+A turtle's upgrades are peripherals on its `left` and `right` sides, and a pocket computer's upgrade is on `back`. The turtle and pocket versions of AP's blocks (the Chat Box, Player Detector, Environment Detector, Geo Scanner and, on a pocket computer, Colony Integrator) are the same peripherals as the blocks, so the same kinds wrap them:
+
+```ts
+const chat = yield* Peripheral.wrap(ChatBox, "left"); // a chatty turtle
+const scanner = yield* Peripheral.find(GeoScanner); // whichever side it's on
+```
+
+Three upgrades exist only for turtles: the Compass, the Chunky upgrade, and the automata cores.
+
+```ts
+import { EndAutomata } from "@cc-effect/advanced-peripherals";
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
+
+const program = Effect.gen(function* () {
+  const core = yield* Peripheral.find(EndAutomata);
+
+  const points = yield* core.points;
+
+  if (!points.includes("home")) {
+    yield* core.savePoint("home");
+  }
+
+  const block = yield* core.lookAtBlock();
+
+  if (Option.isSome(block) && block.value.tags.includes("minecraft:block/c:ores")) {
+    yield* core.dig().pipe(
+      Effect.retry({
+        while: (error) => error._tag === "ApCooldown",
+        schedule: Schedule.spaced("1 second"),
+      }),
+    );
+  }
+
+  yield* core.warp("home");
+});
+
+CcRuntime.runMain(program);
+```
+
+## Compass and Chunky
+
+| Kind      | Upgrade | Gives                                                                   |
+| --------- | ------- | ----------------------------------------------------------------------- |
+| `Compass` | Compass | `facing`: `"north"`, `"south"`, `"east"` or `"west"`, with no GPS       |
+| `Chunky`  | Chunky  | Nothing to call: it keeps the turtle's chunk loaded while it's equipped |
+
+`Peripheral.find(Chunky)` succeeds when chunk loading is on.
+
+## Automata cores
+
+| Kind                | Matches                                                | Adds                                     |
+| ------------------- | ------------------------------------------------------ | ---------------------------------------- |
+| `Automata`          | every core, overpowered or not                         | what every core can do (below)           |
+| `WeakAutomata`      | `weak_automata`                                        | `feedSoul`, to turn it into another core |
+| `EndAutomata`       | `end_automata`, `overpowered_end_automata`             | saved points and warping                 |
+| `HusbandryAutomata` | `husbandry_automata`, `overpowered_husbandry_automata` | animals                                  |
+
+An overpowered core keeps its tool's durability, but may break each time it acts.
+
+Every core has these:
+
+| Call                                           | Does                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `lookAtBlock(aim?)`, `lookAtEntity(aim?)`      | What's in front: `Option<LookedBlock>`, `Option<Creature>`                                              |
+| `dig(options?)`                                | Breaks the block in front with the selected slot's tool                                                 |
+| `useOnBlock(options?)`                         | Right-clicks it: `{ consumed, result }`                                                                 |
+| `place(options?)`                              | Places the selected block at an offset, facing a way, with sign text. Needs a Compass on the other side |
+| `scanItems`                                    | Items on the ground nearby, each with its `entityId`                                                    |
+| `collect(count?)`, `collectItem(name, count?)` | Picks items up into the turtle                                                                          |
+| `charge(fuel?)`                                | Turns a battery's FE into turtle fuel: the fuel received, or `None` if the item holds no energy         |
+| `configuration`                                | `{ interactionRadius, maxFuelConsumptionRate, operations }`                                             |
+| `fuel`                                         | The turtle's fuel, and the consumption rate (higher costs more, cools down faster)                      |
+| `cooldowns`                                    | Milliseconds until `dig`, `useOnBlock`, `suck` and `place` may run again                                |
+
+`aim` is `{ yaw, pitch }` in degrees from the way the turtle faces; `options` adds `sneak`.
+
+End cores save points in one dimension: `points`, `savePoint(name)`, `deletePoint(name)`, `warp(name)`, and `warpCost(name)` and `distanceTo(name)` (both `None` for a point that isn't saved). Warping costs fuel by distance.
+
+Husbandry cores work with friendly mobs: `searchAnimals` (positioned relative to the turtle), `inspectAnimal`, `useOnAnimal` (shears, buckets, food), and `capture`, `release` and `captured` to carry one animal around.
+
+Acting too often fails with `ApCooldown`, so retry on it alone as in the example. Running out of fuel fails with `ApError` (`"Not enough fuel for operation"`).
