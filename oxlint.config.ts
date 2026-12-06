@@ -30,7 +30,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["packages/cc/**", "examples/**"],
+      files: ["packages/cc/**", "examples/**", "apps/storage-brain/src/**"],
       env: { builtin: true, browser: false, node: false },
     },
     {
