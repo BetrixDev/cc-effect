@@ -8,6 +8,7 @@ import {
   generateSessionId,
   MIN_DEV_PROTOCOL,
 } from "@cc-effect/relay-core";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { HttpServerRequest } from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -16,6 +17,23 @@ import * as Option from "effect/Option";
 import Session from "./Session.ts";
 
 const SESSIONS_PER_MINUTE = 20;
+
+/** Custom domain per Alchemy stage (`stages/*.env`); other stages (`dev_*`, `live_*`) get workers.dev only. */
+export const RELAY_DOMAINS = new Map([
+  ["prod", "relay.cc-effect.com"],
+  ["staging", "relay-staging.cc-effect.com"],
+]);
+
+const props = Effect.gen(function* () {
+  const stage = yield* Config.String("ALCHEMY_STAGE").pipe(Config.withDefault(""));
+
+  return {
+    main: import.meta.url,
+    build: { input: { moduleTypes: { ".lua": "text" as const } } },
+    observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
+    domain: RELAY_DOMAINS.get(stage) ?? null,
+  };
+});
 
 const bearer = (header: string | undefined) => header?.replace(/^Bearer /u, "") ?? "";
 
@@ -27,11 +45,7 @@ const bearer = (header: string | undefined) => header?.replace(/^Bearer /u, "") 
  */
 export default class Relay extends Cloudflare.Worker<Relay>()(
   "Relay",
-  {
-    main: import.meta.url,
-    build: { input: { moduleTypes: { ".lua": "text" } } },
-    observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
-  },
+  props,
   Effect.gen(function* () {
     const sessions = yield* Session;
 

@@ -1,8 +1,19 @@
 # Relay
 
 `apps/relay` is a Cloudflare Worker with one `Session` Durable Object per dev session, deployed with
-Alchemy (`bun run deploy`; first `bun run --cwd apps/relay alchemy profile edit --add Cloudflare`; tear down with
-`bun run --cwd apps/relay alchemy destroy`).
+Alchemy. First time: `bun run --cwd apps/relay alchemy profile edit --add Cloudflare`.
+
+| Stage     | Deploy                                                          | URL                                   |
+| --------- | --------------------------------------------------------------- | ------------------------------------- |
+| `prod`    | `bun run deploy` (from the repo root)                           | `https://relay.cc-effect.com`         |
+| `staging` | `bun run --cwd apps/relay deploy --env-file stages/staging.env` | `https://relay-staging.cc-effect.com` |
+| personal  | `bun run --cwd apps/relay deploy`                               | workers.dev only                      |
+
+The stage comes from `ALCHEMY_STAGE` in `apps/relay/stages/<stage>.env` (`--stage` alone is not enough:
+the Worker reads `ALCHEMY_STAGE` to pick its custom domain, `RELAY_DOMAINS` in `src/worker.ts`). The env
+files work the same from PowerShell and POSIX shells. The `cc-effect.com` zone must be in the Cloudflare account. The CLI
+defaults to the `prod` URL; try staging with `CC_EFFECT_RELAY=https://relay-staging.cc-effect.com`. Tear a
+stage down with `bun run --cwd apps/relay alchemy destroy --env-file stages/<stage>.env`.
 
 | Route                         | Purpose                                                           |
 | ----------------------------- | ----------------------------------------------------------------- |
@@ -49,6 +60,5 @@ secret in their path, and the Worker logs only events without secrets.
 
 ## Roadmap
 
-- A custom domain for the hosted relay, and a staging stage.
 - Agents that were offline when their session expired or was deleted never see close code 4001, so they
   retry every 30 s against a 404 indefinitely. The agent should give up after repeated refusals.
