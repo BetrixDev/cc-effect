@@ -6,7 +6,7 @@ import { chestKit } from "./models";
 import { finished } from "./runners";
 import { Dashboard, Terminal } from "./screens";
 import type { DashState } from "./screens";
-import { COMPUTERS, FOV, shotFor, stationPoint } from "./stations";
+import { COMPUTERS, FOV, isStacked, shotFor, stationPoint } from "./stations";
 import type { ComputerId, StationId } from "./stations";
 import { computerFaces, MONITOR_FRAME, monitorFaces, SCREEN_WELL } from "./textures";
 
@@ -63,6 +63,7 @@ export class World {
   private raf = 0;
   private blinkAt = 0;
   private aspect = 1;
+  private stacked = false;
 
   constructor(canvas: HTMLCanvasElement, first: StationId) {
     this.station = first;
@@ -273,6 +274,7 @@ export class World {
   /** Resize the renderer to the stage, re-framing the current station. */
   setSize(width: number, height: number) {
     this.aspect = width / height;
+    this.stacked = isStacked(width, height);
 
     this.renderer.setSize(width, height, false);
 
@@ -281,7 +283,7 @@ export class World {
     this.camera.updateProjectionMatrix();
 
     if (!this.flying) {
-      this.place(shotFor(this.station, this.aspect));
+      this.place(shotFor(this.station, this.aspect, this.stacked));
     }
   }
 
@@ -296,7 +298,7 @@ export class World {
     this.station = id;
 
     const from: Shot = { pos: this.cam.pos.clone(), target: this.cam.target.clone() };
-    const travel = from.target.distanceTo(shotFor(id, this.aspect).target);
+    const travel = from.target.distanceTo(shotFor(id, this.aspect, this.stacked).target);
     const reach = Math.min(travel, 14);
     const back = new THREE.Vector3();
     const p = { t: 0 };
@@ -309,7 +311,7 @@ export class World {
         duration: 1700 + Math.min(travel, 60) * 12,
         ease: "inOutCubic",
         onUpdate: () => {
-          const end = shotFor(id, this.aspect);
+          const end = shotFor(id, this.aspect, this.stacked);
 
           this.cam.target.lerpVectors(from.target, end.target, p.t);
 
