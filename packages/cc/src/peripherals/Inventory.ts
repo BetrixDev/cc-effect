@@ -1,7 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Decode from "../internal/decode.ts";
-import { indexed, keysOf } from "../internal/lua.ts";
+import { itemDetail } from "../internal/shapes.ts";
+import { indexed } from "../internal/lua.ts";
 import type { LuaRecord, LuaValue } from "../internal/lua.ts";
 import type { PeripheralFailure } from "../peripheral/errors.ts";
 import { kind } from "../peripheral/kind.ts";
@@ -74,25 +75,6 @@ const stackOf = ([slot, value]: readonly [number, LuaValue]): ReadonlyArray<Stac
     },
   );
 
-const detailOf = (value: LuaValue): Option.Option<ItemDetail> =>
-  Option.all({
-    raw: Decode.record(value),
-    name: field(value, "name", Decode.string),
-    count: field(value, "count", Decode.number),
-    displayName: field(value, "displayName", Decode.string),
-    maxCount: field(value, "maxCount", Decode.number),
-  }).pipe(
-    Option.map((required) => ({
-      ...required,
-      tags: keysOf(required.raw["tags"]),
-      nbt: field(value, "nbt", Decode.string),
-      damage: field(value, "damage", Decode.number),
-      maxDamage: field(value, "maxDamage", Decode.number),
-      durability: field(value, "durability", Decode.number),
-      lore: Option.getOrElse(field(value, "lore", Decode.strings), () => []),
-    })),
-  );
-
 const nameOf = (target: string | { readonly name: string }) =>
   typeof target === "string" ? target : target.name;
 
@@ -107,7 +89,7 @@ export const Inventory = kind("inventory", (device): Inventory => ({
   name: device.name,
   size: device.get(Decode.number, "size"),
   list: device.get(Decode.record, "list").pipe(Effect.map((slots) => indexed(slots).flatMap(stackOf))),
-  item: (slot) => device.get(Decode.optional(detailOf), "getItemDetail", slot),
+  item: (slot) => device.get(Decode.optional(itemDetail), "getItemDetail", slot),
   itemLimit: (slot) => device.get(Decode.number, "getItemLimit", slot),
   push: (options) => device.get(Decode.number, "pushItems", ...transferArgs(nameOf(options.to), options)),
   pull: (options) => device.get(Decode.number, "pullItems", ...transferArgs(nameOf(options.from), options)),
