@@ -13,13 +13,10 @@ export interface Compass {
   readonly facing: Effect.Effect<Facing, Peripheral.PeripheralFailure>;
 }
 
-export const Compass = Peripheral.kind(
-  "compass",
-  (device): Compass => ({
-    name: device.name,
-    facing: device.get(Lua.literal("north", "south", "east", "west"), "getFacing"),
-  }),
-);
+export const Compass = Peripheral.kind("compass", (device): Compass => ({
+  name: device.name,
+  facing: device.get(Lua.literal("north", "south", "east", "west"), "getFacing"),
+}));
 
 /**
  * A Chunky turtle upgrade (`chunky`): keeps the turtle's chunk loaded while it is equipped. It has

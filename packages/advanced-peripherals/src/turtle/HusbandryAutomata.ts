@@ -34,7 +34,12 @@ export interface HusbandryAutomata extends Automata {
 }
 
 export const HusbandryAutomata = Peripheral.kind(
-  ["husbandry_automata", "overpowered_husbandry_automata", "husbandryAutomata", "overpoweredHusbandryAutomata"],
+  [
+    "husbandry_automata",
+    "overpowered_husbandry_automata",
+    "husbandryAutomata",
+    "overpoweredHusbandryAutomata",
+  ],
   (device): HusbandryAutomata => {
     const base = core(device);
 

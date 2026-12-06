@@ -14,7 +14,7 @@ export interface WeakAutomata extends Automata {
   readonly feedSoul: Effect.Effect<Interaction, ApFailure>;
 }
 
-export const WeakAutomata = Peripheral.kind(
-  ["weak_automata", "weakAutomata"],
-  (device): WeakAutomata => ({ ...core(device), feedSoul: interact(device, "feedSoul") }),
-);
+export const WeakAutomata = Peripheral.kind(["weak_automata", "weakAutomata"], (device): WeakAutomata => ({
+  ...core(device),
+  feedSoul: interact(device, "feedSoul"),
+}));

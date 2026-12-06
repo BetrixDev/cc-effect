@@ -129,7 +129,8 @@ const eventLine = ({ at, event: [name, ...params] }: ScheduledEvent) =>
  * `front`; see `headless/HeadlessComputer.java`); `"more"` attaches instead a printer, a command
  * block, a neighbouring computer, a fluid tank and an energy cell; `"ap"` attaches Advanced
  * Peripherals fakes (a chat box, a player detector, an environment detector, a geo scanner and an ME
- * bridge); `detach` removes the peripheral on a side at
+ * bridge); `"automata"` attaches AP's turtle upgrades (a compass, weak, end and overpowered
+ * husbandry automata cores, and a chunky upgrade); `detach` removes the peripheral on a side at
  * that many ms of game time, counted like events.
  */
 export const runOnCraftOS = async (
@@ -137,7 +138,7 @@ export const runOnCraftOS = async (
   options: {
     readonly events?: ReadonlyArray<ScheduledEvent> | undefined;
     readonly monitor?: boolean | undefined;
-    readonly peripherals?: boolean | "more" | "ap" | undefined;
+    readonly peripherals?: boolean | "more" | "ap" | "automata" | undefined;
     readonly detach?: ReadonlyArray<{ readonly side: string; readonly at: number }> | undefined;
     readonly http?: boolean | "game" | undefined;
     readonly seconds?: number | undefined;
@@ -176,7 +177,7 @@ export const runOnCraftOS = async (
       String(options.tickMs ?? 50),
       ...(options.monitor === true ? ["--monitor"] : []),
       ...(options.peripherals === true ? ["--peripherals"] : []),
-      ...(options.peripherals === "more" || options.peripherals === "ap"
+      ...(options.peripherals === "more" || options.peripherals === "ap" || options.peripherals === "automata"
         ? ["--peripherals", options.peripherals]
         : []),
       ...(options.detach === undefined || options.detach.length === 0

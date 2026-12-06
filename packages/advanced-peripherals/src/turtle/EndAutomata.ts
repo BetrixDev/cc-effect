@@ -34,9 +34,7 @@ export const EndAutomata = Peripheral.kind(
 
     const ifSaved = (name: string, method: string) =>
       Effect.flatMap(points, (saved) =>
-        saved.includes(name)
-          ? Effect.asSome(attempt(device, Lua.number, method, name))
-          : Effect.succeedNone,
+        saved.includes(name) ? Effect.asSome(attempt(device, Lua.number, method, name)) : Effect.succeedNone,
       );
 
     return {

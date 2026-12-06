@@ -26,15 +26,18 @@ export const interact = (
   method: string,
   ...args: ReadonlyArray<unknown>
 ): Effect.Effect<Interaction, ApFailure> =>
-  Effect.flatMap(device.call(method, ...args), ([consumed, result]): Effect.Effect<Interaction, ApFailure> => {
-    if (typeof consumed === "boolean" && typeof result === "string") {
-      return Effect.succeed({ consumed, result });
-    }
+  Effect.flatMap(
+    device.call(method, ...args),
+    ([consumed, result]): Effect.Effect<Interaction, ApFailure> => {
+      if (typeof consumed === "boolean" && typeof result === "string") {
+        return Effect.succeed({ consumed, result });
+      }
 
-    return typeof result === "string"
-      ? Effect.fail(failure(device.name, method, result))
-      : decodeOr(device.name, method, () => Option.none(), consumed);
-  });
+      return typeof result === "string"
+        ? Effect.fail(failure(device.name, method, result))
+        : decodeOr(device.name, method, () => Option.none(), consumed);
+    },
+  );
 
 /** `effect`, with AP's `reason` for "nothing there" as `None`. */
 export const noneOn =

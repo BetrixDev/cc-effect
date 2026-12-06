@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -664,6 +665,193 @@ public final class HeadlessComputer {
         @LuaFunction(mainThread = true) public final int getMaxFuelLevel() { return 1000; }
     }
 
+    /**
+     * An Advanced Peripherals automata core on a turtle: looks at stone and no entity, digs with a 1 s
+     * cooldown, has no Compass to place with, finds a dropped apple it can't pick up, and charges 5
+     * fuel from a battery.
+     */
+    public static class AutomataCore extends Fake {
+        private final String type;
+        private long now;
+        private long digReadyAt;
+        private int fuel = 500;
+        private int rate = 1;
+
+        AutomataCore(String type) { this.type = type; }
+
+        @Override public String getType() { return type; }
+        @Override synchronized void tick(long gameMs) { now = gameMs; }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult lookAtBlock(IArguments args) throws LuaException {
+            if (args.optTable(0).map(options -> options.containsKey("pitch")).orElse(false)) return MethodResult.of(null, "No block find");
+            return MethodResult.of(Map.of("name", "minecraft:stone", "tags", List.of("minecraft:block/c:stones")));
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult lookAtEntity(IArguments args) { return MethodResult.of(null, "No entity find"); }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult digBlock(IArguments args) {
+            if (now < digReadyAt) return MethodResult.of(null, "dig is on cooldown");
+            digReadyAt = now + 1000;
+            return MethodResult.of(true);
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult useOnBlock(IArguments args) { return MethodResult.of(true, "CONSUME"); }
+        @LuaFunction(mainThread = true) public final MethodResult placeBlock(IArguments args) { return MethodResult.of(false, "COMPASS_NOT_EQUIPPED"); }
+
+        @LuaFunction(mainThread = true)
+        public final List<Map<String, Object>> scanItems() {
+            var apple = new HashMap<String, Object>();
+            apple.put("name", "minecraft:apple");
+            apple.put("count", 3);
+            apple.put("displayName", "Apple");
+            apple.put("maxStackSize", 64);
+            apple.put("tags", List.of("minecraft:item/c:foods"));
+            apple.put("entityID", 77);
+            return List.of(apple);
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult collectItems(IArguments args) { return MethodResult.of(null, "Nothing to take"); }
+        @LuaFunction(mainThread = true) public final MethodResult collectSpecificItem(IArguments args) throws LuaException { args.getString(0); return MethodResult.of(true); }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult chargeTurtle(IArguments args) {
+            fuel += 5;
+            return MethodResult.of(true, 5);
+        }
+
+        @LuaFunction
+        public final Map<String, Object> getConfiguration() {
+            var dig = Map.<String, Object>of("name", "dig", "type", "SingleOperation", "baseCooldown", 1000, "baseCost", 1);
+            return Map.of("interactionRadius", 2, "maxFuelConsumptionRate", 2, "dig", dig);
+        }
+
+        @LuaFunction(mainThread = true) public final synchronized int getFuelLevel() { return fuel; }
+        @LuaFunction(mainThread = true) public final int getMaxFuelLevel() { return 100000; }
+        @LuaFunction(mainThread = true) public final synchronized int getFuelConsumptionRate() { return rate; }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult setFuelConsumptionRate(int value) {
+            if (value < 1) return MethodResult.of(null, "Too small fuel consumption rate");
+            if (value > 2) return MethodResult.of(null, "Too big fuel consumption rate");
+            rate = value;
+            return MethodResult.of(true);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getOperationCooldown(String name) {
+            if (name.equals("dig")) return MethodResult.of(Math.max(0, digReadyAt - now));
+            if (List.of("useOnBlock", "suck", "accurePlace", "warp", "useOnAnimal", "captureAnimal").contains(name)) return MethodResult.of(0);
+            return MethodResult.of(null, "Cannot find this operation");
+        }
+    }
+
+    /** A Weak Automata Core ({@code weak_automata}) with no mechanical soul to feed. */
+    public static final class WeakAutomata extends AutomataCore {
+        WeakAutomata() { super("weak_automata"); }
+
+        @LuaFunction(mainThread = true) public final MethodResult feedSoul() { return MethodResult.of(null, "Well, you should feed correct mechanical soul!"); }
+    }
+
+    /**
+     * An End Automata Core ({@code end_automata}): saved points, 12 blocks away each. Like AP, the
+     * distance and cost of an unknown point are measured to 0,0,0.
+     */
+    public static final class EndAutomata extends AutomataCore {
+        private final Set<String> points = new TreeSet<>();
+
+        EndAutomata() { super("end_automata"); }
+
+        @LuaFunction(mainThread = true) public final synchronized MethodResult savePoint(String name) { points.add(name); return MethodResult.of(true); }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult deletePoint(String name) {
+            return points.remove(name) ? MethodResult.of(true) : MethodResult.of(null, "Cannot find point to delete");
+        }
+
+        @LuaFunction(mainThread = true) public final synchronized List<String> points() { return new ArrayList<>(points); }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult warpToPoint(String name) {
+            return points.contains(name) ? MethodResult.of(true) : MethodResult.of(null, "Cannot find point to teleport");
+        }
+
+        @LuaFunction(mainThread = true) public final synchronized int distanceToPoint(String name) { return points.contains(name) ? 12 : 140; }
+        @LuaFunction(mainThread = true) public final synchronized int estimateWarpCost(String name) { return points.contains(name) ? 4 : 12; }
+    }
+
+    /**
+     * An overpowered Husbandry Automata Core ({@code overpowered_husbandry_automata}) next to a cow.
+     * Like AP, {@code getCapturedAnimal} throws when it holds nothing.
+     */
+    public static final class HusbandryAutomata extends AutomataCore {
+        private boolean holding;
+
+        HusbandryAutomata() { super("overpowered_husbandry_automata"); }
+
+        private static HashMap<String, Object> cow() {
+            var cow = new HashMap<String, Object>();
+            cow.put("id", 7);
+            cow.put("uuid", "00000000-0000-0000-0000-000000000007");
+            cow.put("name", "Cow");
+            cow.put("tags", List.of());
+            cow.put("canFreeze", true);
+            cow.put("isGlowing", false);
+            cow.put("isInWall", false);
+            cow.put("health", 10.0);
+            cow.put("maxHealth", 10.0);
+            cow.put("baby", false);
+            cow.put("inLove", false);
+            cow.put("aggressive", false);
+            return cow;
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult useOnAnimal(IArguments args) { return MethodResult.of(true, "SUCCESS"); }
+        @LuaFunction(mainThread = true) public final MethodResult inspectAnimal(IArguments args) { return MethodResult.of(cow()); }
+
+        @LuaFunction(mainThread = true)
+        public final List<Map<String, Object>> searchAnimals() {
+            var cow = cow();
+            cow.put("x", 1.5);
+            cow.put("y", 0.0);
+            cow.put("z", -0.5);
+            return List.of(cow);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult captureAnimal(IArguments args) {
+            if (holding) return MethodResult.of(null, "Another entity already captured");
+            holding = true;
+            return MethodResult.of(true);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult releaseAnimal() {
+            if (!holding) return MethodResult.of(null, "No entity is stored");
+            holding = false;
+            return MethodResult.of(true);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized Map<String, Object> getCapturedAnimal() {
+            if (!holding) throw new NullPointerException("Cannot invoke \"java.util.Optional.get()\" because the return value of \"getDataStorage().get()\" is null");
+            return cow();
+        }
+    }
+
+    /** Advanced Peripherals' Compass turtle upgrade ({@code compass}), facing north. */
+    public static final class Compass extends Fake {
+        @Override public String getType() { return "compass"; }
+
+        @LuaFunction(mainThread = true) public final String getFacing() { return "north"; }
+    }
+
+    /** Advanced Peripherals' Chunky turtle upgrade ({@code chunky}): no methods. */
+    public static final class Chunky extends Fake {
+        @Override public String getType() { return "chunky"; }
+    }
+
     /** Advanced Peripherals' Geo Scanner ({@code geo_scanner}): an iron ore and stone nearby. */
     public static final class GeoScanner extends Fake {
         @Override public String getType() { return "geo_scanner"; }
@@ -947,6 +1135,8 @@ public final class HeadlessComputer {
                     ComputerSide.BACK, new Neighbour(), ComputerSide.BOTTOM, new FluidTank(), ComputerSide.FRONT, new EnergyCell());
                 case "ap" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new PlayerDetector(),
                     ComputerSide.BACK, new EnvironmentDetector(), ComputerSide.BOTTOM, new GeoScanner(), ComputerSide.FRONT, new MeBridge());
+                case "automata" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Compass(), ComputerSide.RIGHT, new WeakAutomata(),
+                    ComputerSide.BACK, new EndAutomata(), ComputerSide.BOTTOM, new HusbandryAutomata(), ComputerSide.FRONT, new Chunky());
                 default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
                     ComputerSide.BOTTOM, new Relay(), ComputerSide.FRONT, new Drive());
             };
