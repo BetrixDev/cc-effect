@@ -1,0 +1,103 @@
+---
+title: Pose and navigation
+description: "Know where the turtle is, survive reboots, find it with GPS, and send it to a position."
+---
+
+A turtle has no idea where it is. `Pose` keeps track for it: provide `Pose.layer` instead of `Turtle.layer`, and every move and turn the `Turtle` service makes, from any fiber, updates the location.
+
+```ts
+import { CcRuntime } from "@cc-effect/cc";
+import { Pose, Turtle } from "@cc-effect/turtle";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const turtle = yield* Turtle;
+  const pose = yield* Pose;
+
+  yield* turtle.forward(3);
+
+  yield* turtle.turnRight;
+
+  const { position, facing } = yield* pose.location; // 0,0,-3 east
+
+  yield* pose.goTo({ x: 0, y: 0, z: 0 }, { dig: true });
+
+  yield* pose.face("north");
+});
+
+CcRuntime.runMain(program, { layer: Pose.layer({ file: "/.pose" }) });
+```
+
+The layer provides both `Pose` and `Turtle`. A `Turtle` from `Turtle.layer` isn't tracked, so don't provide both.
+
+## Where it starts
+
+`Pose.layer` takes the starting location from, in order:
+
+1. `file`, the location saved by the last run, if there is one;
+2. `start`, if given;
+3. GPS, if `gps: true`;
+4. otherwise 0, 0, 0 facing north: positions relative to where the program started.
+
+```ts
+Pose.layer({ start: { position: { x: 120, y: 64, z: -40 }, facing: "east" } });
+Pose.layer({ gps: true });
+Pose.layer({ file: "/.pose", gps: true }); // GPS only the first time
+```
+
+Facings follow Minecraft: north is -z, east is +x.
+
+## Surviving reboots
+
+With `file`, the location is written to that file at every move and turn, so a turtle that is rebooted (a chunk unloads, the server restarts) carries on from where it was when the program runs again, for example from `startup.lua`.
+
+A reboot can cut a move off: the program asked to move, but did the turtle get there? Before each move, `Pose` writes the move it is about to make and the fuel level. If the program starts again with a move pending, it compares the fuel: a move burns exactly one, so the fuel says whether it happened. On a server with unlimited fuel there's no way to tell; with `gps: true` the layer asks GPS, and otherwise it assumes the move didn't happen and logs a warning.
+
+## GPS
+
+`calibrate` asks GPS where the turtle is, then takes a step (forward, or back, turning to find a free side if it must), asks again to learn which way it faces, and steps back. It needs a wireless or ender modem on the turtle and four GPS hosts in range.
+
+```ts
+const location = yield* pose.calibrate; // NoGpsFix, CannotCalibrate
+```
+
+GPS itself is `Gps.locate` in `@cc-effect/cc`, for any computer:
+
+```ts
+import { Gps } from "@cc-effect/cc";
+
+const { x, y, z } = yield* Gps.locate({ timeout: "3 seconds" }); // NoGpsFix: "no-modem" | "no-answer"
+```
+
+It waits without stopping other fibers.
+
+## goTo
+
+`goTo` moves one axis at a time towards the target. When a step is blocked it takes a different axis, so it gets around single obstacles; it fails with `Blocked` when no step brings it closer.
+
+```ts
+yield* pose.goTo({ x: 10, y: 64, z: -3 });
+yield* pose.goTo(home, { dig: true }); // tunnel through what's in the way
+yield* pose.goTo(target, { order: ["y", "x", "z"] }); // climb first
+```
+
+| Option    | Default                                       | Meaning                                                                  |
+| --------- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| `dig`     | `false`                                       | Dig through blocks (bedrock still blocks)                                |
+| `attack`  | `true`                                        | Attack mobs in the way                                                   |
+| `order`   | up first if the target is higher, else across | Which axes to close first                                                |
+| `retries` | `10`                                          | How many times to clear one step: gravel and sand fall back, mobs return |
+
+It doesn't search for a path: in a maze, plan the route yourself and `goTo` each corner. `goTo` holds the turtle for the whole trip, like `exclusive`.
+
+## Watching the location
+
+`changes` is a `Stream` of the location, starting with the current one: show it on a monitor, or send it over a modem.
+
+```ts
+yield* pose.changes.pipe(
+  Stream.runForEach(({ position }) => Effect.log(`at ${position.x}, ${position.y}, ${position.z}`)),
+);
+```
+
+`set` overrides the tracked location, for a turtle that was picked up and put down somewhere known.
