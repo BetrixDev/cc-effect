@@ -1,38 +1,54 @@
 ---
 title: Storage Brain
-description: A computer that keeps your ME or RS network stocked. It crafts what runs low, dumps what overflows, and shows it all on a monitor.
+description: Keeps your ME or RS network stocked. Crafts what runs low, dumps what overflows.
 ---
 
-Storage Brain is a CC: Tweaked computer that looks after an Applied Energistics 2 or Refined Storage network. You give it rules in chat:
+Set rules in chat and Storage Brain keeps each item between a goal and a limit:
 
 ```
-!item set minecraft:stone goal 5000 limit 10000
+!item set stone goal 5k limit 10k
 ```
 
-From then on it keeps stone between 5,000 and 10,000. Below 5,000 it asks the network to craft the difference. Above 10,000 it moves the extra into a chest next to the computer. A monitor shows what you have, what is being crafted, and how every rule is doing.
+Below 5,000 it crafts more. Above 10,000 it moves the extra into a chest. A monitor shows your storage, running crafts and every rule.
 
-## What you need
+## Setup
 
-| Block                              | From                 | Needed?                                                                    |
-| ---------------------------------- | -------------------- | -------------------------------------------------------------------------- |
-| Advanced Computer                  | CC: Tweaked          | Yes. A plain computer works, but taps on the monitor need an advanced one. |
-| ME Bridge or RS Bridge             | Advanced Peripherals | Yes, touching the computer and connected to your network.                  |
-| Chat Box                           | Advanced Peripherals | For chat commands.                                                         |
-| Advanced Monitor                   | CC: Tweaked          | Recommended. 5 blocks wide or wider shows everything side by side.         |
-| A chest, barrel or other inventory | Any                  | For dumping. Only needed if you set limits.                                |
-| Player Detector                    | Advanced Peripherals | Optional. Lets admins be made to stand nearby.                             |
+Place these against an **Advanced Computer**, or connect them with wired modems:
 
-Each block must touch the computer or be joined to it by wired modems. The computer's HTTP API must be on, as it is by default, so the installer can download the program.
+- **ME Bridge** or **RS Bridge**, connected to your network
+- **Chat Box**
+- **Advanced Monitor**, 5+ blocks wide to see everything at once
+- **A chest** to dump extra into (only needed for limits)
 
-Storage Brain works with both bridges. The ME Bridge also reports energy and crafting CPUs, so the board has more to show on an ME network. Fluids are supported on both. Chemicals (Mekanism with Applied Mekanistics) are supported on ME.
+Then run this on the computer:
 
-## Next
+```
+wget run https://cc-effect.com/programs/storage-brain/install.lua
+```
 
-<Cards>
-  <Card title="Install" href="/docs/programs/storage-brain/install">One command on the computer, then claim it.</Card>
-  <Card title="Rules" href="/docs/programs/storage-brain/rules">Goals, limits and batches, and what each status means.</Card>
-  <Card title="Commands" href="/docs/programs/storage-brain/commands">Everything you can type in chat.</Card>
-  <Card title="The monitor" href="/docs/programs/storage-brain/monitor">What the board shows and what you can tap.</Card>
-  <Card title="Owner and admins" href="/docs/programs/storage-brain/admins">Who can change rules, and how to add people.</Card>
-  <Card title="Troubleshooting" href="/docs/programs/storage-brain/troubleshooting">When something doesn't work.</Card>
-</Cards>
+It starts right away, and again whenever the computer reboots.
+
+## Claim it
+
+The monitor shows a code. Type it in chat to become the owner:
+
+```
+!admin claim 482913
+```
+
+Only you, and admins you add, can change rules. See [Owner and admins](/docs/programs/storage-brain/admins).
+
+## Statuses
+
+| Status  | Means                                                   |
+| ------- | ------------------------------------------------------- |
+| `OK`    | Between goal and limit                                  |
+| `CRAFT` | Crafting up to the goal                                 |
+| `LOW`   | Below the goal and can't craft (the reason shows below) |
+| `OVER`  | Above the limit, dumping                                |
+| `OVER!` | Above the limit, can't dump (chest full or missing)     |
+| `PAUSE` | Paused                                                  |
+
+## Updating
+
+Type `!update` in chat. Your rules and settings are kept.

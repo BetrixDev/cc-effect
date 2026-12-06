@@ -1,4 +1,4 @@
 {
   "title": "Storage Brain",
-  "pages": ["index", "install", "rules", "commands", "monitor", "admins", "troubleshooting"]
+  "pages": ["index", "commands", "admins", "troubleshooting"]
 }
