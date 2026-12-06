@@ -20,6 +20,7 @@ local RELAY_URL = "__RELAY_WS_URL__"     -- e.g. wss://relay.example/ws/agent/<s
 local AGENT_SECRET = "__AGENT_SECRET__"
 local INSTALL_URL = "__INSTALL_URL__"
 local PROTOCOL = 1
+local CLOSE_SESSION_DELETED = 4001 -- relay closed the socket for good; reconnecting cannot help
 
 local ROOT = "/.cc-effect"
 local AGENT_PATH = ROOT .. "/agent.lua"
@@ -321,7 +322,12 @@ local function main()
     elseif name == "websocket_failure" and event[2] == WS_URL then
       scheduleReconnect("connection failed: " .. tostring(event[3]))
     elseif name == "websocket_closed" and event[2] == WS_URL then
-      scheduleReconnect("disconnected")
+      if event[4] == CLOSE_SESSION_DELETED then
+        ws, connecting = nil, false
+        status("this dev session was deleted; run the new wget command from cc-effect dev")
+      else
+        scheduleReconnect("disconnected")
+      end
     elseif name == "websocket_message" and event[2] == WS_URL then
       onMessage(event[3])
     elseif name == "timer" and event[2] == reconnectTimer then

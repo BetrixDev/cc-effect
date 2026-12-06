@@ -40,6 +40,23 @@ describe("routeFromDev", () => {
     }),
   );
 
+  it.effect("refuses a frame that would be over CC's websocket limit", () =>
+    Effect.gen(function* () {
+      const message = { _tag: "Eval", reqId: "1", code: "é".repeat(30_000) };
+      const error = yield* Effect.flip(routeFromDev(JSON.stringify({ message }), [a]));
+
+      expect(String(error.cause)).toContain("websocket limit");
+    }),
+  );
+
+  it.effect("refuses an oversized inbound frame before decoding it", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(routeFromAgent(a, "x".repeat(300 * 1024)));
+
+      expect(String(error.cause)).toContain("over the relay's");
+    }),
+  );
+
   it.effect("rejects malformed frames", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(routeFromDev("nope", [a]));
