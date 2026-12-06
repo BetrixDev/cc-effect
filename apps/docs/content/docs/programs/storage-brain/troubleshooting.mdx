@@ -1,0 +1,22 @@
+---
+title: Troubleshooting
+description: When Storage Brain doesn't answer, craft or dump.
+---
+
+**No reply in chat.** Check the Chat Box is attached and the message starts with `!`.
+
+**"No ME Bridge or RS Bridge found".** The bridge must touch the computer (or a wired modem that's switched on) and be connected to your network. It's picked up automatically once it is.
+
+**A rule stays LOW.** The reason shows under the rule on the monitor: no pattern, missing ingredients, or no free crafting CPU. Failed crafts are retried automatically.
+
+**A rule shows OVER!** The dump chest is full or missing. If several chests are attached, pick one with `!config dump <name>`.
+
+**Several monitors or bridges.** Run `edit /brain/config` on the computer, add `monitor = "monitor_2"` or `bridge = "me_bridge_0"`, then reboot. Add `textScale = 1` there for bigger text.
+
+**Stop it.** Hold Ctrl+T on the computer.
+
+**Uninstall.**
+
+```
+wget run https://cc-effect.com/programs/storage-brain/install.lua remove
+```

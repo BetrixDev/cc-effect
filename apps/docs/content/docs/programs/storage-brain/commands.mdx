@@ -1,0 +1,46 @@
+---
+title: Commands
+description: Everything you can type in chat.
+---
+
+`!help` lists these in game. Replies only go to you.
+
+## Rules
+
+```
+!item set <id> [goal N] [limit N] [batch N]
+!item unset <id>
+!item pause <id>      !item resume <id>
+!pause                !resume              (everything)
+```
+
+Use `!fluid` or `!chem` instead of `!item` for fluids and chemicals. `<id>` can be `minecraft:stone` or just `stone`. Set a part to `off` to remove it: `!item set stone goal off`. `batch` caps how much one craft asks for.
+
+**Amounts:** `500`, `10k`, `1.5m`, `2st` (stacks). Fluids are in buckets: `100`, `2kb`, `500mb`.
+
+## Looking things up
+
+```
+!status               storage, energy and rule summary
+!rules                every rule and its status
+!item info <id>       count, pattern and rule for one item
+!item find <text>     search by name
+```
+
+## One-off actions
+
+```
+!craft <id> <N>
+!item cancel <id>
+!item dump <id> <N|all>
+!show fluids [text]   filter the monitor; !show clear to reset
+```
+
+## Owner only
+
+```
+!admin pair | add <player> | remove <player> | list
+!config dump <chest>      which chest to dump into
+!config range <blocks|off>
+!update
+```

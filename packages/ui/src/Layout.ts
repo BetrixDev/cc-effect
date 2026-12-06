@@ -85,8 +85,8 @@ const wrapParagraph = (paragraph: string, width: number) => {
   const lines: Array<string> = [];
   let line = "";
 
-  for (const word of paragraph.split(" ")) {
-    const joined = line === "" ? word : `${line} ${word}`;
+  for (const [index, word] of paragraph.split(" ").entries()) {
+    const joined = index === 0 ? word : `${line} ${word}`;
 
     if (joined.length <= width) {
       line = joined;

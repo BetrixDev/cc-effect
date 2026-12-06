@@ -1,0 +1,32 @@
+{
+  "name": "@cc-effect/storage-brain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Storage Brain: a CC: Tweaked computer that watches an ME or RS network, keeps stock between goals and limits set from chat, and shows it all on a monitor.",
+  "type": "module",
+  "scripts": {
+    "build": "cc-effect build",
+    "dev": "cc-effect dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@cc-effect/advanced-peripherals": "workspace:*",
+    "@cc-effect/cc": "workspace:*",
+    "@cc-effect/ui": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cc-effect/cli": "workspace:*",
+    "@cc-effect/toolchain": "workspace:*",
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@jackmacwindows/cc-types": "catalog:",
+    "@jackmacwindows/craftos-types": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript-to-lua/language-extensions": "catalog:",
+    "lua-types": "catalog:",
+    "typescript": "6.0.2",
+    "vitest": "catalog:"
+  }
+}

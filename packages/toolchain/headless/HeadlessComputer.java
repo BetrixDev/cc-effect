@@ -43,7 +43,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor | --peripherals [more|ap]] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor | --peripherals [more|ap|automata|brain|brain-rs]] [--monitor-size <w>x<h>] [--files <dir>] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
  * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --peripherals} attaches it plus
@@ -51,13 +51,19 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * relay (bottom) and a disk drive (front); {@code --peripherals more} attaches a printer (left), a
  * command block (right), a neighbouring computer (back), a fluid tank (bottom) and an energy cell
  * (front) instead; {@code --peripherals ap} attaches Advanced Peripherals fakes: a chat box (left), a player
- * detector (right), an environment detector (back), a geo scanner (bottom) and an ME bridge (front). {@code --detach} removes the peripheral on a side at that
+ * detector (right), an environment detector (back), a geo scanner (bottom) and an ME bridge (front);
+ * {@code --peripherals brain} attaches what Storage Brain uses: a chat box (left), a barrel to dump
+ * into (right), a player detector (back) and a stateful storage network behind an ME bridge (front),
+ * or with {@code brain-rs} an RS bridge. {@code --monitor-size} sets the monitor's size at text
+ * scale 1 (39x12 by default). {@code --files} copies a directory's files onto the computer before
+ * it starts. {@code --detach} removes the peripheral on a side at that
  * many ms of game time (counted like events). Main-thread methods run on a main thread ticked with
  * the game, as in Minecraft. {@code --http} enables the HTTP and
  * websocket APIs, allowed to reach the local network; {@code --http game} uses the game's default
  * rules instead (public addresses only). With {@code --ready}, event times count from the tick the
  * text first shows on the screen or monitor (so a program that is slow to start misses none);
- * {@code --until} ends the run ({@code done}) once its text shows.
+ * {@code --until} ends the run ({@code done}) once its text shows, or a fake prints it (a chat box's
+ * messages).
  *
  * <p>Prints the screen as it was just before shutdown (and the monitor's), the computer's
  * {@code trace.txt} if the program wrote one, then {@code [headless] <how it ended> after <ms>}.
@@ -77,9 +83,17 @@ public final class HeadlessComputer {
      * queues {@code monitor_resize}, as in game.
      */
     public static final class Monitor extends TermMethods implements IPeripheral {
-        private final Terminal terminal = new Terminal(39, 12, true);
+        private final int baseWidth;
+        private final int baseHeight;
+        private final Terminal terminal;
         private final List<IComputerAccess> computers = new CopyOnWriteArrayList<>();
         private double scale = 1;
+
+        Monitor(int baseWidth, int baseHeight) {
+            this.baseWidth = baseWidth;
+            this.baseHeight = baseHeight;
+            this.terminal = new Terminal(baseWidth, baseHeight, true);
+        }
 
         @Override public Terminal getTerminal() { return terminal; }
         @Override public String getType() { return "monitor"; }
@@ -90,8 +104,8 @@ public final class HeadlessComputer {
         @LuaFunction
         public void setTextScale(double scale) {
             this.scale = scale;
-            var width = (int) Math.max(1, Math.round(39 / scale));
-            var height = (int) Math.max(1, Math.round(12 / scale));
+            var width = (int) Math.max(1, Math.round(baseWidth / scale));
+            var height = (int) Math.max(1, Math.round(baseHeight / scale));
             if (width == terminal.getWidth() && height == terminal.getHeight()) return;
             terminal.resize(width, height);
             for (var computer : computers) computer.queueEvent("monitor_resize", computer.getAttachmentName());
@@ -99,6 +113,14 @@ public final class HeadlessComputer {
 
         @LuaFunction
         public double getTextScale() { return scale; }
+    }
+
+    private static final List<String> said = new CopyOnWriteArrayList<>();
+
+    /** Prints a line of a fake's output, which {@code --until} can wait for too. */
+    static void say(String line) {
+        said.add(line);
+        System.out.println(line);
     }
 
     /** A peripheral that remembers the computers it is attached to, to queue events on them. */
@@ -526,7 +548,7 @@ public final class HeadlessComputer {
     /**
      * Advanced Peripherals' Chat Box ({@code chat_box}). Each send prints {@code [chat_box] <method>
      * <args joined by |>} (UTF-8 decoded when the last argument asks for it), and starts a 1 s
-     * cooldown, like AP's {@code chatMessage} operation. {@code Steve} is the only player.
+     * cooldown, like AP's {@code chatMessage} operation. {@code Steve} and {@code Alex} are the players.
      */
     public static final class ChatBox extends Fake {
         private long now;
@@ -537,7 +559,7 @@ public final class HeadlessComputer {
 
         private synchronized MethodResult send(String method, IArguments args, int playerIndex, int utf8Index) throws LuaException {
             if (now < readyAt) return MethodResult.of(null, "chatMessage is on cooldown");
-            if (playerIndex >= 0 && !args.getString(playerIndex).equals("Steve")) return MethodResult.of(null, "incorrect player name/uuid");
+            if (playerIndex >= 0 && !Set.of("Steve", "Alex").contains(args.getString(playerIndex))) return MethodResult.of(null, "incorrect player name/uuid");
             readyAt = now + 1000;
             var utf8 = utf8Index >= 0 && args.optBoolean(utf8Index, false);
             var parts = new ArrayList<String>();
@@ -547,7 +569,7 @@ public final class HeadlessComputer {
                     ? new String(text.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8)
                     : String.valueOf(value));
             }
-            System.out.println("[chat_box] " + method + " " + String.join("|", parts));
+            say("[chat_box] " + method + " " + String.join("|", parts));
             return MethodResult.of(true);
         }
 
@@ -1079,6 +1101,355 @@ public final class HeadlessComputer {
         }
     }
 
+    /**
+     * A barrel ({@code minecraft:barrel}, also {@code inventory}) that a storage network exports into:
+     * it takes at most 1728 items in all, then refuses more.
+     */
+    public static final class Bin extends Fake {
+        static final long CAPACITY = 1728;
+        private final Map<String, Long> held = new TreeMap<>();
+
+        @Override public String getType() { return "minecraft:barrel"; }
+        @Override public Set<String> getAdditionalTypes() { return Set.of("inventory"); }
+
+        synchronized long accept(String name, long count) {
+            var total = held.values().stream().mapToLong(Long::longValue).sum();
+            var moved = Math.max(0, Math.min(count, CAPACITY - total));
+            if (moved > 0) held.merge(name, moved, Long::sum);
+            return moved;
+        }
+
+        @LuaFunction(mainThread = true) public synchronized int size() { return 27; }
+
+        @LuaFunction(mainThread = true)
+        public synchronized Map<Integer, Map<String, Object>> list() {
+            var result = new LinkedHashMap<Integer, Map<String, Object>>();
+            var slot = 1;
+            for (var entry : held.entrySet()) result.put(slot++, Map.of("name", entry.getKey(), "count", entry.getValue()));
+            return result;
+        }
+    }
+
+    /**
+     * A crafting job on a {@link Network}: calculates for 100 ms, crafts for a second plus a
+     * millisecond per item, then adds its output to the network. A job whose recipe is short of
+     * inputs fails with {@code MISSING_ITEMS} after its calculation.
+     */
+    public static final class NetJob {
+        final Network network;
+        final long id;
+        final String uuid;
+        final String item;
+        final long amount;
+        final boolean missing;
+        final boolean external;
+        final long startedAt;
+        final IComputerAccess computer;
+        int stage;
+        boolean done;
+        boolean failed;
+        boolean canceled;
+        String message;
+
+        NetJob(Network network, long id, String item, long amount, boolean missing, boolean external, long startedAt, IComputerAccess computer) {
+            this.network = network;
+            this.id = id;
+            this.uuid = "00000000-0000-0000-0000-" + String.format("%012d", id);
+            this.item = item;
+            this.amount = amount;
+            this.missing = missing;
+            this.external = external;
+            this.startedAt = startedAt;
+            this.computer = computer;
+        }
+
+        boolean active() { return !done && !failed && !canceled; }
+
+        long duration() { return external ? 3_600_000 : 1000 + amount; }
+
+        long crafted(long now) {
+            if (done) return amount;
+            if (stage < 2 || failed) return 0;
+            return Math.min(amount - 1, amount * Math.max(0, now - startedAt - 100) / duration());
+        }
+
+        synchronized void tick(long now) {
+            if (!active()) return;
+            if (stage == 0 && now >= startedAt + 50) { stage = 1; fire(false, "CALCULATION_STARTED"); }
+            else if (stage == 1 && now >= startedAt + 100) {
+                stage = 2;
+                if (missing) { failed = true; fire(true, "MISSING_ITEMS"); }
+                else fire(false, "CRAFTING_STARTED");
+            } else if (stage == 2 && now >= startedAt + 100 + duration()) {
+                done = true;
+                network.add(item, amount);
+                fire(false, "JOB_DONE");
+            }
+        }
+
+        private void fire(boolean error, String message) {
+            this.message = message;
+            if (computer != null) computer.queueEvent(network.me ? "ae_crafting" : "rs_crafting", error, id, message);
+        }
+
+        Map<String, Object> task(long now) {
+            var task = new HashMap<String, Object>();
+            task.put("id", uuid);
+            task.put("bridge_id", external ? -1 : id);
+            task.put("quantity", amount);
+            task.put("crafted", crafted(now));
+            task.put("completion", (double) crafted(now) / amount);
+            task.put("resource", network.stack(item, amount));
+            return task;
+        }
+
+        @LuaFunction public final long getId() { return id; }
+        @LuaFunction public final synchronized boolean isDone() { return done; }
+        @LuaFunction public final synchronized boolean isCanceled() { return canceled; }
+        @LuaFunction public final synchronized boolean isCraftingStarted() { return stage >= 2 && !failed; }
+        @LuaFunction public final synchronized boolean isCalculationStarted() { return stage >= 1; }
+        @LuaFunction public final synchronized boolean isCalculationNotSuccessful() { return failed; }
+        @LuaFunction public final synchronized boolean hasErrorOccurred() { return failed; }
+        @LuaFunction public final synchronized String getDebugMessage() { return message; }
+        @LuaFunction public final Object getRequestedItem() { return network.stack(item, amount); }
+        @LuaFunction public final synchronized long getTotalItems() { return stage >= 2 ? amount : -1; }
+        @LuaFunction public final synchronized long getItemProgress() { return crafted(network.now); }
+        @LuaFunction public final Object getEmittedItems() { return List.of(); }
+        @LuaFunction public final Object getUsedItems() { return List.of(); }
+        @LuaFunction public final synchronized Object getMissingItems() { return failed ? List.of(network.stack("minecraft:quartz", 8)) : List.of(); }
+        @LuaFunction public final Object getFinalOutput() { return network.stack(item, amount); }
+        @LuaFunction public final synchronized boolean cancel() { if (!active()) return false; canceled = true; return true; }
+    }
+
+    /**
+     * A stateful storage network behind an ME Bridge ({@code me_bridge}) or, with {@code me} false,
+     * an RS Bridge ({@code rs_bridge}), for Storage Brain: a few dozen items, water and lava (and,
+     * on RS, hydrogen), patterns for stone, glass, torches, iron ingots and a processor that is short
+     * of quartz, and a piston job someone else started. Crafts add to storage when they finish;
+     * exports go to a {@link Bin} by peripheral name.
+     */
+    public static final class Network extends Fake {
+        final boolean me;
+        long now;
+        private long nextId = 1;
+        private final Map<String, Long> items = new LinkedHashMap<>();
+        private final Map<String, Long> fluids = new LinkedHashMap<>();
+        private final Map<String, Long> chemicals = new LinkedHashMap<>();
+        private final Set<String> craftable = Set.of("minecraft:stone", "minecraft:glass", "minecraft:torch", "minecraft:iron_ingot", "ae2:logic_processor", "minecraft:piston");
+        private final List<NetJob> jobs = new CopyOnWriteArrayList<>();
+
+        Network(boolean me) {
+            this.me = me;
+            String[][] start = {
+                { "minecraft:cobblestone", "1204332" }, { "minecraft:dirt", "14000" }, { "minecraft:glass", "6200" },
+                { "minecraft:stone", "3104" }, { "minecraft:iron_ingot", "890" }, { "minecraft:torch", "800" },
+                { "minecraft:oak_log", "340" }, { "minecraft:redstone", "2048" }, { "minecraft:diamond", "42" },
+                { "minecraft:gold_ingot", "512" }, { "minecraft:coal", "3300" }, { "minecraft:sand", "9100" },
+                { "minecraft:gravel", "4400" }, { "minecraft:oak_planks", "1280" }, { "minecraft:stick", "960" },
+                { "minecraft:copper_ingot", "2210" }, { "minecraft:emerald", "17" }, { "minecraft:lapis_lazuli", "640" },
+                { "minecraft:quartz", "4" }, { "minecraft:string", "230" }, { "minecraft:bone", "180" },
+                { "minecraft:wheat", "2600" }, { "minecraft:carrot", "1500" }, { "minecraft:potato", "1720" },
+                { "minecraft:leather", "96" }, { "minecraft:flint", "350" }, { "minecraft:obsidian", "128" },
+                { "minecraft:andesite", "7000" }, { "minecraft:diorite", "5100" }, { "minecraft:granite", "6300" },
+                { "ae2:silicon", "320" }, { "ae2:certus_quartz_crystal", "210" }, { "ae2:logic_processor", "12" },
+            };
+            for (var entry : start) items.put(entry[0], Long.parseLong(entry[1]));
+            fluids.put("minecraft:water", 64000L);
+            fluids.put("minecraft:lava", 12000L);
+            if (!me) chemicals.put("mekanism:hydrogen", 5000L);
+            jobs.add(new NetJob(this, 900, "minecraft:piston", 64, false, true, -100, null));
+            jobs.get(0).stage = 2;
+        }
+
+        @Override public String getType() { return me ? "me_bridge" : "rs_bridge"; }
+
+        @Override
+        synchronized void tick(long gameMs) {
+            now = gameMs;
+            for (var job : jobs) job.tick(gameMs);
+        }
+
+        synchronized void add(String name, long amount) { items.merge(name, amount, Long::sum); }
+
+        static String display(String name) {
+            var path = name.substring(name.indexOf(':') + 1);
+            var words = new ArrayList<String>();
+            for (var word : path.split("_")) words.add(Character.toUpperCase(word.charAt(0)) + word.substring(1));
+            return String.join(" ", words);
+        }
+
+        Map<String, Object> stack(String name, long count) {
+            var stack = new HashMap<String, Object>();
+            stack.put("name", name);
+            stack.put("count", count);
+            stack.put("displayName", display(name));
+            stack.put("maxStackSize", 64);
+            stack.put("tags", List.of());
+            stack.put("fingerprint", Integer.toHexString(name.hashCode()));
+            stack.put("components", Map.of());
+            stack.put("isCraftable", craftable.contains(name));
+            return stack;
+        }
+
+        private Map<String, Object> fluid(String name, long count) {
+            var stack = new HashMap<String, Object>();
+            stack.put("name", name);
+            stack.put("count", count);
+            stack.put("displayName", display(name));
+            stack.put("tags", List.of());
+            stack.put("fingerprint", Integer.toHexString(name.hashCode()));
+            stack.put("components", Map.of());
+            stack.put("isCraftable", false);
+            return stack;
+        }
+
+        private static String nameOf(Map<?, ?> filter) {
+            var name = filter.get("name");
+            return name instanceof String text ? text : "";
+        }
+
+        private static long countOf(Map<?, ?> filter, long fallback) {
+            var count = filter.get("count");
+            return count instanceof Number number ? number.longValue() : fallback;
+        }
+
+        @LuaFunction(mainThread = true) public final boolean isConnected() { return true; }
+        @LuaFunction(mainThread = true) public final MethodResult isOnline() { return MethodResult.of(true); }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getItems(IArguments args) {
+            var list = new ArrayList<Object>();
+            items.forEach((name, count) -> { if (count > 0) list.add(stack(name, count)); });
+            return MethodResult.of(list);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getItem(IArguments args) throws LuaException {
+            var name = nameOf(args.getTable(0));
+            var count = items.getOrDefault(name, 0L);
+            return count > 0 ? MethodResult.of(stack(name, count)) : MethodResult.of(null, "NOT_FOUND");
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getFluids(IArguments args) {
+            var list = new ArrayList<Object>();
+            fluids.forEach((name, count) -> list.add(fluid(name, count)));
+            return MethodResult.of(list);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getChemicals(IArguments args) {
+            if (me) return MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS");
+            var list = new ArrayList<Object>();
+            chemicals.forEach((name, count) -> list.add(fluid(name, count)));
+            return MethodResult.of(list);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getCraftableItems(IArguments args) {
+            var list = new ArrayList<Object>();
+            for (var name : craftable) list.add(stack(name, items.getOrDefault(name, 0L)));
+            return MethodResult.of(list);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getCraftableFluids(IArguments args) { return MethodResult.of(List.of()); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getCraftableChemicals(IArguments args) { return MethodResult.of(List.of()); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult isCraftable(IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            return MethodResult.of("item".equals(filter.get("type")) && craftable.contains(nameOf(filter)));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult isCrafting(IArguments args) throws LuaException {
+            var name = nameOf(args.getTable(0));
+            return MethodResult.of(jobs.stream().anyMatch(job -> job.active() && job.item.equals(name)));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult cancelCraftingTasks(IArguments args) throws LuaException {
+            var name = nameOf(args.getTable(0));
+            var canceled = jobs.stream().filter(job -> job.active() && job.item.equals(name)).map(NetJob::cancel).filter(b -> b).count();
+            return MethodResult.of(canceled);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult craftItem(IComputerAccess computer, IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            var name = nameOf(filter);
+            if (name.isEmpty()) return MethodResult.of(null, "EMPTY_FILTER");
+            if (!craftable.contains(name)) return MethodResult.of(null, "NOT_CRAFTABLE");
+            var job = new NetJob(this, nextId++, name, countOf(filter, 64), name.equals("ae2:logic_processor"), false, now, computer);
+            jobs.add(job);
+            return MethodResult.of(job);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult craftFluid(IArguments args) { return MethodResult.of(null, "NOT_CRAFTABLE"); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult getCraftingTask(int id) {
+            return jobs.stream().filter(job -> job.id == id && !job.external).findFirst()
+                .map(job -> MethodResult.of(job)).orElse(MethodResult.of(null, "NOT_FOUND"));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getCraftingTasks() {
+            var list = new ArrayList<Object>();
+            for (var job : jobs) if (job.active() && job.stage >= 2) list.add(job.task(now));
+            return MethodResult.of(list);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult exportItem(IComputerAccess computer, IArguments args) throws LuaException {
+            var filter = args.getTable(0);
+            var name = nameOf(filter);
+            var target = computer.getAvailablePeripheral(args.getString(1));
+            if (!(target instanceof Bin bin)) return MethodResult.of(0, "INVENTORY_NOT_FOUND");
+            var stored = items.getOrDefault(name, 0L);
+            if (stored == 0) return MethodResult.of(0, "ITEM_NOT_FOUND");
+            var moved = bin.accept(name, Math.min(stored, countOf(filter, 64)));
+            items.put(name, stored - moved);
+            return MethodResult.of(moved);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult exportFluid(IComputerAccess computer, IArguments args) throws LuaException {
+            var target = computer.getAvailablePeripheral(args.getString(1));
+            return target instanceof Bin ? MethodResult.of(0) : MethodResult.of(0, "INVENTORY_NOT_FOUND");
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult getStoredEnergy() { return MethodResult.of(me ? 1600.0 : 840000.0); }
+        @LuaFunction(mainThread = true) public final MethodResult getEnergyCapacity() { return MethodResult.of(me ? 8000.0 : 1000000.0); }
+        @LuaFunction(mainThread = true) public final MethodResult getEnergyUsage() { return MethodResult.of(me ? 42.5 : 310.0); }
+        @LuaFunction(mainThread = true) public final MethodResult getAverageEnergyInput() { return MethodResult.of(me ? 60.0 : 0.0); }
+
+        private synchronized long used(Map<String, Long> stored) { return stored.values().stream().mapToLong(Long::longValue).sum(); }
+
+        @LuaFunction(mainThread = true) public final MethodResult getTotalItemStorage() { return MethodResult.of(2_000_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getUsedItemStorage() { return MethodResult.of(used(items)); }
+        @LuaFunction(mainThread = true) public final MethodResult getAvailableItemStorage() { return MethodResult.of(2_000_000L - used(items)); }
+        @LuaFunction(mainThread = true) public final MethodResult getTotalFluidStorage() { return MethodResult.of(256_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getUsedFluidStorage() { return MethodResult.of(used(fluids)); }
+        @LuaFunction(mainThread = true) public final MethodResult getAvailableFluidStorage() { return MethodResult.of(256_000L - used(fluids)); }
+        @LuaFunction(mainThread = true) public final MethodResult getTotalChemicalStorage() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(64_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getUsedChemicalStorage() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(used(chemicals)); }
+        @LuaFunction(mainThread = true) public final MethodResult getAvailableChemicalStorage() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(64_000L - used(chemicals)); }
+
+        @LuaFunction(mainThread = true)
+        public final synchronized MethodResult getCraftingCPUs() throws LuaException {
+            if (!me) throw new LuaException("No such method getCraftingCPUs");
+            var busy = jobs.stream().filter(job -> job.active() && job.stage >= 2).count();
+            var cpus = new ArrayList<Object>();
+            for (var i = 0; i < 4; i++) cpus.add(Map.of("name", "CPU " + (i + 1), "storage", 65536, "coProcessors", 2, "isBusy", i < busy, "selectionMode", "ANY"));
+            return MethodResult.of(cpus);
+        }
+    }
+
     private record Detach(long at, ComputerSide side) {}
 
     public static void main(String[] argv) throws Exception {
@@ -1101,6 +1472,16 @@ public final class HeadlessComputer {
         var root = Files.createTempDirectory("cc-headless");
         Files.copy(Path.of(options.get("program")), root.resolve("program.lua"));
         Files.writeString(root.resolve("startup.lua"), STARTUP);
+        if (options.containsKey("files")) {
+            var from = Path.of(options.get("files"));
+            try (var walk = Files.walk(from)) {
+                for (var file : walk.filter(Files::isRegularFile).toList()) {
+                    var to = root.resolve(from.relativize(file).toString());
+                    Files.createDirectories(to.getParent());
+                    Files.copy(file, to);
+                }
+            }
+        }
 
         var rom = new JarMount(coreJar, "data/computercraft/lua/rom");
         var global = new GlobalEnvironment() {
@@ -1126,7 +1507,8 @@ public final class HeadlessComputer {
         var terminal = new Terminal(51, 19, true);
         var computer = new Computer(context, environment, terminal, 0);
         var peripherals = options.containsKey("peripherals");
-        var monitor = options.containsKey("monitor") || peripherals ? new Monitor() : null;
+        var size = options.getOrDefault("monitor-size", "39x12").split("x");
+        var monitor = options.containsKey("monitor") || peripherals ? new Monitor(Integer.parseInt(size[0]), Integer.parseInt(size[1])) : null;
         var fakes = new ArrayList<Fake>();
         if (monitor != null) computer.getEnvironment().setPeripheral(ComputerSide.TOP, monitor);
         if (peripherals) {
@@ -1135,6 +1517,8 @@ public final class HeadlessComputer {
                     ComputerSide.BACK, new Neighbour(), ComputerSide.BOTTOM, new FluidTank(), ComputerSide.FRONT, new EnergyCell());
                 case "ap" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new PlayerDetector(),
                     ComputerSide.BACK, new EnvironmentDetector(), ComputerSide.BOTTOM, new GeoScanner(), ComputerSide.FRONT, new MeBridge());
+                case "brain", "brain-rs" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new Bin(),
+                    ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(options.get("peripherals").equals("brain")));
                 case "automata" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Compass(), ComputerSide.RIGHT, new WeakAutomata(),
                     ComputerSide.BACK, new EndAutomata(), ComputerSide.BOTTOM, new HusbandryAutomata(), ComputerSide.FRONT, new Chunky());
                 default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),
@@ -1243,7 +1627,8 @@ public final class HeadlessComputer {
 
     private static boolean shows(String text, List<String> screen, List<String> monitorScreen) {
         return screen.stream().anyMatch(line -> line.contains(text))
-            || (monitorScreen != null && monitorScreen.stream().anyMatch(line -> line.contains(text)));
+            || (monitorScreen != null && monitorScreen.stream().anyMatch(line -> line.contains(text)))
+            || said.stream().anyMatch(line -> line.contains(text));
     }
 
     private static void printScreen(String name, List<String> screen) {

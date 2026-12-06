@@ -56,6 +56,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@cc-effect/storage-brain": "workspace:*",
         "@tailwindcss/postcss": "^4.3.5",
         "@types/mdx": "^2.0.14",
         "@types/node": "^26.6.11",
@@ -83,6 +84,29 @@
         "@effect/platform-node": "catalog:",
         "@types/bun": "catalog:",
         "alchemy": "catalog:",
+      },
+    },
+    "apps/storage-brain": {
+      "name": "@cc-effect/storage-brain",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/advanced-peripherals": "workspace:*",
+        "@cc-effect/cc": "workspace:*",
+        "@cc-effect/ui": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/cli": "workspace:*",
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
       },
     },
     "examples/advanced-peripherals": {
@@ -470,6 +494,8 @@
     "@cc-effect/relay-core": ["@cc-effect/relay-core@workspace:packages/relay-core"],
 
     "@cc-effect/spike-effect-on-cobalt": ["@cc-effect/spike-effect-on-cobalt@workspace:spikes/effect-on-cobalt"],
+
+    "@cc-effect/storage-brain": ["@cc-effect/storage-brain@workspace:apps/storage-brain"],
 
     "@cc-effect/toolchain": ["@cc-effect/toolchain@workspace:packages/toolchain"],
 
@@ -1632,6 +1658,8 @@
     "@cc-effect/spike-effect-on-cobalt/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/spike-effect-on-cobalt/typescript-to-lua": ["typescript-to-lua@1.37.5", "", { "dependencies": { "@typescript-to-lua/language-extensions": "1.19.0", "enhanced-resolve": "5.8.2", "picomatch": "^2.3.1", "resolve": "^1.15.1", "source-map": "^0.7.3" }, "peerDependencies": { "typescript": "6.0.2" }, "bin": { "tstl": "dist/tstl.js" } }, "sha512-7Ec9cgreArR/h6aszCgJ3z67e//o6OAQCL86XSoWsTZgDXhUdV7nrk51v1AzRC+yMH5Im944G9NrlzkQlxG4FQ=="],
+
+    "@cc-effect/storage-brain/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/toolchain/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 

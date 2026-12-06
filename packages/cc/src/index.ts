@@ -1,5 +1,7 @@
 export * from "./namespaces.ts";
 
+export * as Files from "./Files.ts";
+
 export * as Gps from "./Gps.ts";
 
 export * as Lua from "./Lua.ts";
