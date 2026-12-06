@@ -5,18 +5,21 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { RelayClient } from "./RelayClient.ts";
+import { originOf, RelayClient } from "./RelayClient.ts";
+import type { RelayTarget } from "./RelayClient.ts";
 
 const SavedSession = Schema.fromJsonString(
   Schema.Struct({ relay: Schema.String, session: CreateSessionResponse }),
 );
 
 /**
- * Reuses the project's saved session (`.cc-effect/session.json`) while the relay still accepts it, so
+ * Reuses the project's saved session (`.cc-effect/session.json`) while its relay still accepts it, so
  * computers that were set up once reconnect on their own. Otherwise creates a session and saves it.
+ * A local session is reused whenever its origin (LAN address and port) is unchanged: this process is
+ * its relay, so there is nothing to ask.
  */
 export const openSession = Effect.fn("openSession")(function* (
-  relay: Option.Option<string>,
+  target: RelayTarget,
   project: string,
   fresh: boolean,
 ) {
@@ -24,26 +27,24 @@ export const openSession = Effect.fn("openSession")(function* (
   const path = yield* Path.Path;
   const client = yield* RelayClient;
   const file = path.join(project, ".cc-effect", "session.json");
-  const origin = Option.map(relay, (url) => new URL(url).origin);
+  const origin = originOf(target);
 
   const saved = fresh
     ? Option.none()
     : yield* fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeEffect(SavedSession)), Effect.option);
 
-  if (Option.isSome(saved) && Option.exists(origin, (url) => url === saved.value.relay)) {
-    const valid = yield* client.checkSession(saved.value.relay, saved.value.session);
+  if (Option.isSome(saved) && saved.value.relay === origin) {
+    const valid =
+      target._tag === "Local" || (yield* client.checkSession(saved.value.relay, saved.value.session));
 
     if (valid) {
       return { session: saved.value.session, resumed: true };
     }
   }
 
-  const session = yield* client.createSession(relay);
+  const session = yield* client.createSession(target);
 
-  const encoded = yield* Schema.encodeEffect(SavedSession)({
-    relay: Option.getOrElse(origin, () => ""),
-    session,
-  }).pipe(Effect.orDie);
+  const encoded = yield* Schema.encodeEffect(SavedSession)({ relay: origin, session }).pipe(Effect.orDie);
 
   yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.orDie);
 

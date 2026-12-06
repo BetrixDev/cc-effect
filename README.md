@@ -21,7 +21,7 @@ restarts the program, and logs and errors stream back to your terminal.
 | `apps/cli`                | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                       |
 | `apps/relay`              | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy           |
 | `packages/protocol`       | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                  |
-| `packages/relay-core`     | TS     | Pure routing and secrets, shared by the Durable Object and a future local relay |
+| `packages/relay-core`     | TS     | Pure routing and secrets, shared by the Durable Object and the CLI's local relay  |
 | `packages/agent`          | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                        |
 | `packages/toolchain`      | build  | Compiles programs on the real `effect` to one Lua file; off-game emulator       |
 | `packages/cc`             | Lua    | CC as Effect services (`Term`, peripherals, events, `runMain`, `ModemRpc`)      |

@@ -31,9 +31,12 @@
       },
       "devDependencies": {
         "@cc-effect/tsconfig": "workspace:*",
+        "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/bun": "catalog:",
+        "@types/ws": "^8.18.0",
         "vitest": "catalog:",
+        "ws": "^8.18.0",
       },
     },
     "apps/docs": {
