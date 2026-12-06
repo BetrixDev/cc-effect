@@ -10,12 +10,34 @@
 
 Steps 1–4 work; source-mapped tracebacks (step 5) are on the roadmap below.
 
+## `cc-effect build`
+
+```sh
+bun apps/cli/src/main.ts build --project examples/hello                   # writes dist/main.lua
+bun apps/cli/src/main.ts build --project examples/hello --upload auto     # and uploads it
+```
+
+`--upload` puts the bundle on a paste site and prints what to type on the computer, so a program can be
+installed the usual CC way, with no relay:
+
+| `--upload` | Host                                           | On the computer                                           |
+| ---------- | ---------------------------------------------- | --------------------------------------------------------- |
+| `pastebin` | pastebin.com, unlisted, never expires          | `pastebin run <code>` / `pastebin get <code> startup.lua` |
+| `catbox`   | catbox.moe, no account needed                  | `wget run <url>` / `wget <url> startup.lua`               |
+| `auto`     | Pastebin when there is a key, otherwise catbox |                                                           |
+
+- Pastebin needs an API dev key: set `PASTEBIN_API_KEY` or pass `--pastebin-key` (from
+  https://pastebin.com/doc_api, once logged in). Free accounts take pastes up to 512 KiB, and `build`
+  refuses a larger bundle before sending it; use `--upload catbox` for those.
+- Every upload is a new paste. Catbox files are permanent and cannot be deleted without an account.
+- CC:Tweaked must be allowed to reach the host. Both are public, so the default HTTP rules allow them.
+
 ## Roadmap
 
 - Run builds off the main thread: `@cc-effect/toolchain` builds synchronously, so each rebuild (~1 s,
   much longer on a cold cache) pauses the local relay; agents and the dev socket reconnect after it.
 - Source-map loading for traceback rewriting.
-- `build`: minify, size report against CC's 1 MB default disk, optional paste upload for `wget run`.
+- `build`: minify, size report against CC's 1 MB default disk.
 
 ## The dev loop
 
