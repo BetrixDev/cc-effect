@@ -1,0 +1,45 @@
+---
+title: Owner and admins
+description: Who can change rules, how to add people, and how to keep a Storage Brain safe on a shared server.
+---
+
+Anyone in range of the Chat Box can look: `!status`, `!rules`, `!find`, `!item info`. Changing anything takes a role:
+
+| Role   | Can                                                                    |
+| ------ | ---------------------------------------------------------------------- |
+| Owner  | Everything: rules, crafting, dumping, admins, `!config` and `!update`. |
+| Admin  | Rules, crafting, dumping, `!pause`, `!resume` and `!show`.             |
+| Anyone | Look, and claim a code shown on the monitor.                           |
+
+Storage Brain recognises players by their UUID, not their name. Renaming your account doesn't lose your role, and nobody can take it by using your old name.
+
+## Becoming the owner
+
+A new Storage Brain has no owner. Its monitor shows a code, and the first player to type `!admin claim <code>` in chat becomes the owner. Codes last 10 minutes; a new one appears when one runs out. To see the code, you have to be able to see the monitor, so in practice only someone at your base can claim it.
+
+## Adding admins
+
+There are two ways:
+
+- **Pairing code.** The owner types `!admin pair`. An admin code shows on the monitor for 5 minutes, and whoever types `!admin claim <code>` becomes an admin. This only works for someone standing in front of the monitor.
+- **By name.** The owner types `!admin add <player>`. Storage Brain needs to have heard that player say something in chat since it started, so it can learn their UUID. If it hasn't, ask them to say anything first.
+
+`!admin remove <player>` takes the role away, and `!admin list` shows everyone who has one.
+
+## Range check
+
+On a shared server, the Chat Box hears players across the whole world. To make admins stand near the Storage Brain before they can change anything, attach a Player Detector and set a range:
+
+```
+!config range 32
+```
+
+Admins and the owner must then be within 32 blocks of the Player Detector. Looking needs no range. `!config range off` turns the check off.
+
+<Callout title="Land claims">
+  Storage Brain can't read FTB Chunks or other claim mods, because CC: Tweaked can't see them. Use pairing codes and the range check instead: together they mean that only people who can reach your base can change it.
+</Callout>
+
+## Lost the owner?
+
+If the owner has left the server, delete `/brain/admins` on the computer (`delete /brain/admins`) and reboot it. A new owner code appears on the monitor. Rules and settings stay.

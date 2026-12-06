@@ -1,0 +1,7 @@
+{
+  "title": "Programs",
+  "description": "Ready-made for your world",
+  "icon": "Package",
+  "root": true,
+  "pages": ["index", "storage-brain"]
+}

@@ -1,0 +1,73 @@
+---
+title: Install
+description: Place the blocks, run one command, and claim the Storage Brain as yours.
+---
+
+## 1. Place the blocks
+
+Put the bridge, Chat Box, monitor and dump chest against the computer, on any sides. If the computer has no free sides left, connect the blocks with wired modems: right-click each modem so it turns red. Storage Brain finds every block by itself, whichever side it is on.
+
+## 2. Run the installer
+
+Open the computer and type:
+
+```
+wget run https://cc-effect.com/programs/storage-brain/install.lua
+```
+
+The installer:
+
+- downloads Storage Brain to `/brain/brain.lua`, about 800 KB;
+- adds it to `startup.lua`, so it starts again whenever the chunk loads or the computer reboots. If you already have a `startup.lua`, it asks before replacing it;
+- warns you about any missing block;
+- starts Storage Brain.
+
+<Callout type="warn" title="Disk space">
+  A computer holds 1 MB by default, and Storage Brain takes about 800 KB of it. Install it on a computer of its own, with no other big programs.
+</Callout>
+
+## 3. Claim it
+
+The first time it starts, the monitor shows a yellow bar with a code:
+
+```
+To become the owner, say in chat:  !admin claim 482913   9:58
+```
+
+Type that line in chat within 10 minutes. You become the owner: from then on, only you, and the admins you add, can change anything. If the code runs out, a new one appears.
+
+## 4. Add your first rule
+
+```
+!item set minecraft:stone goal 5000 limit 10000
+```
+
+Storage Brain replies to you alone. You don't need the `minecraft:` part when the name is clear (`!item set stone goal 5000`), and `5k` means 5,000. See [Rules](/docs/programs/storage-brain/rules) for the rest.
+
+## Updating
+
+As the owner, type `!update` in chat. Storage Brain downloads the latest version and restarts. Your rules, settings and admins stay.
+
+To update from the computer instead, run the installer with `update`:
+
+```
+wget run https://cc-effect.com/programs/storage-brain/install.lua update
+```
+
+## Removing
+
+```
+wget run https://cc-effect.com/programs/storage-brain/install.lua remove
+```
+
+This deletes `/brain` (the program, rules, settings and admins) and the `startup.lua` the installer wrote.
+
+## Where it keeps things
+
+| File            | Holds                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/brain/rules`  | Every rule                                                                                                                                            |
+| `/brain/admins` | The owner and admins                                                                                                                                  |
+| `/brain/config` | Settings: the ones `!config` changes, plus a few more (see [Troubleshooting](/docs/programs/storage-brain/troubleshooting#settings-only-in-the-file)) |
+
+Each file is written in full every time it changes, so a server crash can't leave it half written.

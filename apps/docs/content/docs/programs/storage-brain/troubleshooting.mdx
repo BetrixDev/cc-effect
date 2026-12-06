@@ -1,0 +1,65 @@
+---
+title: Troubleshooting
+description: What to check when the Storage Brain doesn't answer, craft or dump, and the settings you can only change in its file.
+---
+
+## It doesn't answer in chat
+
+- Make sure a Chat Box is attached. Without one, the computer's screen says `No Chat Box attached`.
+- Start the line with `!` and nothing before it. `!!` is ignored.
+- Replies go only to you. If you still see nothing, the Chat Box may be on cooldown (it sends about one message a second); the reply follows shortly.
+
+## "No ME Bridge or RS Bridge found"
+
+The bridge must touch the computer or be joined to it by a wired modem that is switched on (red). It also has to be connected to your network: an ME Bridge needs a channel. Storage Brain checks again every 5 seconds, so you don't need to restart it.
+
+## A rule stays LOW
+
+The line under the rule says why:
+
+- **no pattern**: the network has no pattern for it. Add one, or keep the rule as a reminder.
+- **missing …**: the craft needs ingredients you don't have. The rule tries again later, waiting longer after each failure (up to 5 minutes).
+- **anything else** is the network's own reason. Often every crafting CPU is busy or too small: add CPUs, or set a `batch` so each craft asks for less.
+
+## A rule shows OVER!
+
+The extra can't be dumped. The line under the rule says why:
+
+- **no dump inventory**: nothing to dump into, or several inventories are attached and none is chosen. Choose one with `!config dump <name>`; `!config` shows the names it can see.
+- **dump inventory full**: empty it, or put something behind it that takes items away (a hopper into a trash can, for example).
+
+## It says I can't do that
+
+Only the owner and admins can change things. See [Owner and admins](/docs/programs/storage-brain/admins). If a range is set, you also need to be within that many blocks of the Player Detector.
+
+## The board is cut off or tiny
+
+Text is drawn at half size, so each row needs room. Make the monitor bigger, or set `textScale` (below). The board redraws when the monitor changes size.
+
+## Stopping it
+
+Hold Ctrl+T on the computer to stop the Storage Brain. Type `/brain/brain.lua` to start it again, or reboot the computer.
+
+## Settings only in the file
+
+`!config` changes `dump`, `interval` and `range`. The settings below can only be changed by editing `/brain/config` on the computer: type `edit /brain/config`, then reboot to apply them.
+
+```lua
+{
+  bridge = "me_bridge_0",   -- use this bridge, when there are several
+  monitor = "monitor_2",    -- draw on this monitor, when there are several
+  textScale = 1,            -- monitor text size: 0.5 (default) to 5
+}
+```
+
+The names are the ones CC: Tweaked prints when you right-click a wired modem, or the side the block is on (`"top"`, `"left"` …).
+
+## Starting over
+
+Delete what you want to reset, then reboot:
+
+| Delete          | Resets                                      |
+| --------------- | ------------------------------------------- |
+| `/brain/rules`  | All rules                                   |
+| `/brain/admins` | Owner and admins. A new owner code appears. |
+| `/brain/config` | Settings                                    |

@@ -1,0 +1,68 @@
+---
+title: Commands
+description: Everything you can type in chat, and who can type it.
+---
+
+Commands start with `!` and replies go only to whoever typed them. Anyone can look; only the owner and admins can change things (see [Owner and admins](/docs/programs/storage-brain/admins)). `!help` lists every command, and `!help <command>` explains one, for example `!help set`.
+
+`<kind>` below is `item`, `fluid` or `chem`. For items you can leave it out: `!set`, `!unset`, `!info`, `!find`, `!craft`, `!cancel` and `!dump` mean the `!item` versions. For amounts, see [Rules](/docs/programs/storage-brain/rules#amounts).
+
+## Looking
+
+| Command               | Shows                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| `!status`             | Storage use, energy, crafting CPUs and a count of rules by status.                    |
+| `!rules [page]`       | Every rule with its count and status, most urgent first.                              |
+| `!<kind> info <id>`   | How many you have, whether there is a pattern, and its rule.                          |
+| `!<kind> find <text>` | Everything whose name or id contains the text, with counts. `*` marks craftable ones. |
+| `!admin list`         | The owner and admins.                                                                 |
+
+## Rules (owner and admins)
+
+| Command                                         | Does                                             |
+| ----------------------------------------------- | ------------------------------------------------ |
+| `!<kind> set <id> [goal N] [limit N] [batch N]` | Adds a rule or changes one. `off` clears a part. |
+| `!<kind> unset <id> [goal\|limit\|batch]`       | Clears one part, or the whole rule.              |
+| `!<kind> pause <id>` / `resume <id>`            | Stops or restarts one rule.                      |
+| `!pause` / `!resume`                            | Stops or restarts all crafting and dumping.      |
+
+## Doing things now (owner and admins)
+
+| Command                               | Does                                                                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `!<kind> craft <id> <N>`              | Crafts once, with no rule. `!craft torch 2st` is short for `!item craft`.                       |
+| `!<kind> cancel <id>`                 | Cancels the crafts making it.                                                                   |
+| `!<kind> dump <id> <N\|all>`          | Moves some, or all, into the dump inventory.                                                    |
+| `!show [items\|fluids\|chems] [text]` | Filters the monitor's storage list, for everyone looking. `!show clear` shows everything again. |
+
+## Owner only
+
+| Command                          | Does                                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `!admin pair`                    | Puts an admin code on the monitor for 5 minutes.                                               |
+| `!admin add <player>`            | Makes someone an admin. They must have said something in chat since the Storage Brain started. |
+| `!admin remove <player>`         | Takes admin away.                                                                              |
+| `!config`                        | Shows the settings.                                                                            |
+| `!config dump <inventory\|auto>` | Which inventory to dump into. `auto` uses the only one attached.                               |
+| `!config interval <seconds>`     | How often to check the rules, from 1 to 120 seconds. 5 by default.                             |
+| `!config range <blocks\|off>`    | Admins must be this close to the Player Detector to change things.                             |
+| `!update`                        | Downloads the latest Storage Brain and restarts.                                               |
+
+## Anyone
+
+| Command               | Does                                                |
+| --------------------- | --------------------------------------------------- |
+| `!admin claim <code>` | Takes the owner or admin code shown on the monitor. |
+
+## Examples
+
+```
+!item set minecraft:stone goal 5000 limit 10000
+!item set glass goal 2st
+!fluid set lava limit 50
+!chem set mekanism:hydrogen goal 10kb
+!craft torch 128
+!item dump cobblestone 10k
+!item find ingot
+!show fluids
+```

@@ -1,0 +1,38 @@
+---
+title: Storage Brain
+description: A computer that keeps your ME or RS network stocked. It crafts what runs low, dumps what overflows, and shows it all on a monitor.
+---
+
+Storage Brain is a CC: Tweaked computer that looks after an Applied Energistics 2 or Refined Storage network. You give it rules in chat:
+
+```
+!item set minecraft:stone goal 5000 limit 10000
+```
+
+From then on it keeps stone between 5,000 and 10,000. Below 5,000 it asks the network to craft the difference. Above 10,000 it moves the extra into a chest next to the computer. A monitor shows what you have, what is being crafted, and how every rule is doing.
+
+## What you need
+
+| Block                              | From                 | Needed?                                                                    |
+| ---------------------------------- | -------------------- | -------------------------------------------------------------------------- |
+| Advanced Computer                  | CC: Tweaked          | Yes. A plain computer works, but taps on the monitor need an advanced one. |
+| ME Bridge or RS Bridge             | Advanced Peripherals | Yes, touching the computer and connected to your network.                  |
+| Chat Box                           | Advanced Peripherals | For chat commands.                                                         |
+| Advanced Monitor                   | CC: Tweaked          | Recommended. 5 blocks wide or wider shows everything side by side.         |
+| A chest, barrel or other inventory | Any                  | For dumping. Only needed if you set limits.                                |
+| Player Detector                    | Advanced Peripherals | Optional. Lets admins be made to stand nearby.                             |
+
+Each block must touch the computer or be joined to it by wired modems. The computer's HTTP API must be on, as it is by default, so the installer can download the program.
+
+Storage Brain works with both bridges. The ME Bridge also reports energy and crafting CPUs, so the board has more to show on an ME network. Fluids are supported on both. Chemicals (Mekanism with Applied Mekanistics) are supported on ME.
+
+## Next
+
+<Cards>
+  <Card title="Install" href="/docs/programs/storage-brain/install">One command on the computer, then claim it.</Card>
+  <Card title="Rules" href="/docs/programs/storage-brain/rules">Goals, limits and batches, and what each status means.</Card>
+  <Card title="Commands" href="/docs/programs/storage-brain/commands">Everything you can type in chat.</Card>
+  <Card title="The monitor" href="/docs/programs/storage-brain/monitor">What the board shows and what you can tap.</Card>
+  <Card title="Owner and admins" href="/docs/programs/storage-brain/admins">Who can change rules, and how to add people.</Card>
+  <Card title="Troubleshooting" href="/docs/programs/storage-brain/troubleshooting">When something doesn't work.</Card>
+</Cards>
