@@ -15,7 +15,18 @@ export interface Position {
  * GPS gave no position: there is no wireless modem attached (`no-modem`), or fewer than four GPS
  * hosts answered in time, or their answers didn't agree (`no-answer`).
  */
-export class NoGpsFix extends Data.TaggedError("NoGpsFix")<{ readonly reason: "no-modem" | "no-answer" }> {}
+export class NoGpsFix extends Data.TaggedError("NoGpsFix")<{
+  readonly reason: "no-modem" | "no-answer";
+  readonly message: string;
+}> {}
+
+const noModem = () => new NoGpsFix({ reason: "no-modem", message: "no wireless or ender modem is attached" });
+
+const noAnswer = () =>
+  new NoGpsFix({
+    reason: "no-answer",
+    message: "fewer than 4 GPS hosts answered in time, or their answers disagreed",
+  });
 
 const isWireless = (name: string) => {
   if (api.hasType(name, "modem") !== true) {
@@ -32,7 +43,7 @@ const fixOf = (found: ReadonlyArray<unknown>) => {
 
   return typeof x === "number" && typeof y === "number" && typeof z === "number"
     ? Effect.succeed<Position>({ x, y, z })
-    : Effect.fail(new NoGpsFix({ reason: "no-answer" }));
+    : Effect.fail(noAnswer());
 };
 
 /**
@@ -44,7 +55,7 @@ export const locate = (options?: {
 }): Effect.Effect<Position, NoGpsFix> =>
   Effect.suspend(() => {
     if (!api.getNames().some(isWireless)) {
-      return Effect.fail(new NoGpsFix({ reason: "no-modem" }));
+      return Effect.fail(noModem());
     }
 
     const seconds = Duration.toSeconds(options?.timeout ?? "2 seconds");

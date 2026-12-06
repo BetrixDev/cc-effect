@@ -104,7 +104,7 @@ export const make = (world: SimWorld = {}): Sim => {
       }),
     locate: Effect.suspend(() =>
       world.gps === false
-        ? Effect.fail(new Gps.NoGpsFix({ reason: "no-answer" }))
+        ? Effect.fail(new Gps.NoGpsFix({ reason: "no-answer", message: "the simulated world has no GPS" }))
         : Effect.succeed(state.position),
     ),
     calls: Effect.sync(() => [...calls]),
