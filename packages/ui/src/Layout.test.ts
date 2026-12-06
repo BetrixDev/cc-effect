@@ -47,6 +47,7 @@ describe("Layout", () => {
   it("word-wraps text, breaking words longer than the line", () => {
     expect(wrap("hello world foo", 7)).toStrictEqual(["hello", "world", "foo"]);
     expect(wrap("abcdefgh", 3)).toStrictEqual(["abc", "def", "gh"]);
+    expect(wrap("  indented  twice", 20)).toStrictEqual(["  indented  twice"]);
     expect(wrap("one\ntwo", 10)).toStrictEqual(["one", "two"]);
   });
 
