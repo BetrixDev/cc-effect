@@ -2,7 +2,8 @@
 
 ## `cc-effect dev`
 
-1. Open a session on the relay: the public relay, or an in-process one for localhost/LAN.
+1. Open a session on the relay: the hosted relay by default, a self-hosted one (`--relay`), or an
+   in-process one for localhost/LAN (`--local`).
 2. Print `wget run <installUrl>` for the user to type on each computer.
 3. Watch and rebuild with `@cc-effect/toolchain` (`Bundler`).
 4. Diff against each agent's manifest, push changed files in chunks, then send `Restart`.
@@ -42,9 +43,18 @@ installed the usual CC way, with no relay:
 ## The dev loop
 
 ```sh
-bun apps/cli/src/main.ts dev --project examples/hello                       # local relay
-bun apps/cli/src/main.ts dev --relay <relay-url> --project examples/hello   # deployed relay
+bun apps/cli/src/main.ts dev --project examples/hello                       # hosted relay
+bun apps/cli/src/main.ts dev --local --project examples/hello               # local relay
+bun apps/cli/src/main.ts dev --relay <relay-url> --project examples/hello   # self-hosted relay
 ```
+
+The relay is chosen in this order: `--local`, then `--relay`, then the `CC_EFFECT_RELAY` environment
+variable, then the hosted relay (`DEFAULT_RELAY_URL` in `apps/cli/src/services/RelayDefaults.ts`).
+`--local` and `--relay` together are an error.
+
+Every request to a relay carries a `cc-effect-protocol` header. A relay that cannot serve this CLI answers
+426 with the reason, and `dev` prints it and exits instead of retrying. When a computer's agent speaks a
+different protocol from the CLI, `dev` pushes nothing to it and prints the `wget` command that updates it.
 
 1. Creates a session and prints `wget run <install-url>` for each computer.
 2. Builds the project's `src/main.ts` with `@cc-effect/toolchain` (`dist/main.lua`), then rebuilds on every change under `src/`
@@ -67,7 +77,7 @@ quarter of `MAX_FRAME_BYTES` so even a fully escaped chunk stays under CC's 128 
 
 ## The local relay
 
-Without `--relay`, `dev` runs the relay in-process (`apps/cli/src/services/LocalRelay.ts`: the routes of
+With `--local`, `dev` runs the relay in-process (`apps/cli/src/services/LocalRelay.ts`: the routes of
 `apps/relay`, built on `@cc-effect/relay-core`, with connections held in memory). It listens on every
 interface at `--port` (default 4318) and prints install URLs with `--host` (default: this machine's
 first LAN IPv4), so it works for singleplayer and for a server elsewhere on the LAN.
@@ -90,12 +100,16 @@ session.
 `dev` saves its session to `<project>/.cc-effect/session.json` (gitignored: it holds the dev token). On
 the next run it checks the session with `GET /sessions/:id` and reuses it, so computers that ran the
 `wget` command once reconnect by themselves. `--new-session` starts over; computers then need the new
-`wget` command. A different `--relay` also starts a new session. With the local relay there is no
+`wget` command, and the old session is deleted on the relay. A different `--relay` also starts a new session. With the local relay there is no
 check: `dev` is the relay, so the saved session is valid whenever its address is unchanged.
 
 The relay keeps one dev connection per session. A second `cc-effect dev` on the same session takes
 it over, and the first stops with `another cc-effect dev took over session ...` instead of
 reconnecting (which would take it back, over and over).
+
+The hosted relay deletes a session after 30 days with nothing connected (`SESSION_IDLE_TTL_MS`). The next
+`dev` then opens a new one, and computers need the new `wget` command. A computer whose session is deleted
+while it is connected stops reconnecting and says so on its screen.
 
 ## Seeing failures
 
@@ -104,4 +118,5 @@ reconnecting (which would take it back, over and over).
 - On the computer, the agent prints `[cc-effect] ...` status lines while no program is running:
   connecting, connected, connection failures with CC's error message, received files, crashes and exits.
 - In the CLI, `relay rejected a frame from ...` means the relay dropped a message that did not match the
-  protocol, with the schema error as the reason.
+  protocol, with the schema error as the reason. The relay also drops, and reports once every 10 s, frames
+  from a socket that sends too fast (a print loop on a computer) and frames too large for CC.

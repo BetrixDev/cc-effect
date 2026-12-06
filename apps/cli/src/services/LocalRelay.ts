@@ -1,5 +1,5 @@
 import { renderAgent } from "@cc-effect/agent";
-import { ComputerId } from "@cc-effect/protocol";
+import { CLOSE_REPLACED, ComputerId } from "@cc-effect/protocol";
 import type { CreateSessionResponse } from "@cc-effect/protocol";
 import {
   agentJoined,
@@ -18,8 +18,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Socket from "effect/socket/Socket";
-
-const REPLACED = 4000;
 
 interface Connection {
   readonly writer: Socket.Writer;
@@ -83,7 +81,8 @@ export const localRelayRoutes = (session: CreateSessionResponse, origin: string)
       const replace = (previous: Option.Option<Connection>) =>
         Option.match(previous, {
           onNone: () => Effect.void,
-          onSome: (old) => ignoringClosedPeer(old.writer.write(new Socket.CloseEvent(REPLACED, "replaced"))),
+          onSome: (old) =>
+            ignoringClosedPeer(old.writer.write(new Socket.CloseEvent(CLOSE_REPLACED, "replaced"))),
         });
 
       const serveSocket = Effect.fn(function* (

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import * as CliError from "effect/cli/CliError";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -16,7 +17,15 @@ export class BuildFailed extends Schema.TaggedError<BuildFailed, { readonly bran
     project: Schema.String,
     cause: Schema.Defect(),
   },
-) {}
+) {
+  override get message() {
+    return `build failed in ${this.project}: ${this.cause instanceof Error ? this.cause.message : String(this.cause)}`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
 
 /** One successful build: the single-file Lua bundle that is shipped to computers. */
 export interface Bundle {
