@@ -6,4 +6,6 @@ export * from "./devices/index.ts";
 
 export * from "./storage/index.ts";
 
+export * from "./turtle/index.ts";
+
 export * from "./types/index.ts";

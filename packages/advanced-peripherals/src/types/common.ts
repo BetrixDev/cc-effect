@@ -1,3 +1,5 @@
+export type { Fuel } from "../internal/abilities.ts";
+
 /**
  * A side of an AP block: relative to the way it faces (`front`, `left`, ...) or a world direction
  * (`north`, `up`, ...).

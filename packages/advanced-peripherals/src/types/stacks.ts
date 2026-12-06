@@ -47,24 +47,3 @@ export interface ChemicalStack extends StackBase {
 
 /** Any stack a storage system can hold. */
 export type Stack = ItemStack | FluidStack | ChemicalStack;
-
-/** A living entity near a detector, positioned relative to it. */
-export interface Entity {
-  /** The entity's id in this world session. */
-  readonly id: number;
-  readonly uuid: string;
-  readonly name: string;
-  /** Scoreboard tags. */
-  readonly tags: ReadonlyArray<string>;
-  readonly health: Option.Option<number>;
-  readonly maxHealth: Option.Option<number>;
-  readonly isGlowing: boolean;
-  readonly isInWall: boolean;
-  readonly canFreeze: boolean;
-  /** For animals. */
-  readonly isBaby: Option.Option<boolean>;
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly raw: Lua.LuaRecord;
-}
