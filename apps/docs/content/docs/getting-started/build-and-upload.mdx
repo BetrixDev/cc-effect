@@ -1,0 +1,72 @@
+---
+title: Build and upload
+description: "Bundle the finished program into one Lua file, and put it on Pastebin or catbox for `pastebin run` or `wget run`."
+---
+
+`cc-effect dev` is for writing a program. When it's done, `cc-effect build` turns it into a single Lua file that runs on any computer, with no relay and no agent.
+
+## Build
+
+```sh
+bun run build
+```
+
+This writes `dist/main.lua`: your program, Effect and every library it uses, in one file. Put it on a computer however you like: a disk drive, the computer's folder in the world save, or an upload.
+
+## Upload
+
+```sh
+bun run build --upload auto
+```
+
+`--upload` puts the bundle on a paste site and prints what to type on the computer:
+
+```
+uploaded to catbox: https://files.catbox.moe/abc123.lua
+
+On the computer, run:
+
+  wget run https://files.catbox.moe/abc123.lua
+
+Or install it to run on every boot:
+
+  wget https://files.catbox.moe/abc123.lua startup.lua
+```
+
+| `--upload` | Host                                           | On the computer                                           |
+| ---------- | ---------------------------------------------- | --------------------------------------------------------- |
+| `pastebin` | pastebin.com, unlisted, never expires          | `pastebin run <code>` / `pastebin get <code> startup.lua` |
+| `catbox`   | catbox.moe, no account needed                  | `wget run <url>` / `wget <url> startup.lua`               |
+| `auto`     | Pastebin when there is a key, otherwise catbox |                                                           |
+
+Both hosts are public websites, so CC's default HTTP rules allow them.
+
+### Pastebin
+
+Pastebin needs an API dev key: log in at pastebin.com and copy it from [pastebin.com/doc_api](https://pastebin.com/doc_api). Then either set it once:
+
+```sh
+export PASTEBIN_API_KEY=...          # bash / zsh
+$env:PASTEBIN_API_KEY = "..."        # PowerShell
+```
+
+or pass it each time with `--pastebin-key`. Free accounts take pastes up to 512 KiB; `build` refuses a bigger bundle before sending it, so use `--upload catbox` for those.
+
+### catbox
+
+catbox.moe needs no account and takes much larger files. Its files are permanent: they can't be deleted without an account, so don't upload anything you'd want to take back.
+
+<Callout title="Every upload is a new paste" type="info">
+The URL changes with every build. To update a program on a computer, run the new command there.
+</Callout>
+
+## dev or upload?
+
+|                       | `bun run dev`                                                          | `bun run build --upload`                |
+| --------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
+| For                   | Writing and testing                                                    | Sharing or deploying a finished program |
+| Updates               | Every save, on every connected computer                                | Run the new command on each computer    |
+| Logs in your terminal | Yes                                                                    | No                                      |
+| Needs                 | `dev` or the relay for updates; the program keeps running without them | Nothing after the download              |
+
+A computer set up with `dev` runs the cc-effect agent as its `startup.lua`. Installing an uploaded program as `startup.lua` replaces the agent, so that computer leaves the dev session; run the `wget` command from `dev` again to bring it back.

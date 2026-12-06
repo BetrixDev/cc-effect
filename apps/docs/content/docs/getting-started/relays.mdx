@@ -1,0 +1,76 @@
+---
+title: Relays
+description: "How cc-effect dev reaches your computers: the hosted relay, a relay on your own machine, or one you deploy."
+---
+
+A computer in Minecraft can't connect to your terminal directly, so `cc-effect dev` and the computers both connect to a relay, which passes messages between them. Each `dev` run opens (or resumes) a **session** on a relay: a dev token that only your CLI holds, and an install URL for computers.
+
+| Relay                  | How                                         | Use it when                                          |
+| ---------------------- | ------------------------------------------- | ---------------------------------------------------- |
+| Hosted (default)       | `bun run dev`                               | Almost always: works for singleplayer and any server |
+| Local, on your machine | `bun run dev --local`                       | Offline, or you'd rather nothing leaves your network |
+| Self-hosted            | `bun run dev --relay https://relay.example` | You run your own copy of the relay                   |
+
+## The hosted relay
+
+`relay.cc-effect.com` is the default. Nothing to set up: computers reach it over HTTPS like any website, so CC's default HTTP rules allow it on singleplayer worlds and servers alike.
+
+### Sessions
+
+`dev` saves its session to `.cc-effect/session.json` in the project and reuses it on the next run, so computers you set up once reconnect by themselves.
+
+- `bun run dev --new-session` starts over: the old session is deleted on the relay, and its computers stop reconnecting and say so on their screen. Run the new `wget` command on the computers you want back.
+- A session nobody has connected to for **30 days** is deleted. The next `dev` opens a new one; run its `wget` command again.
+- Only one `dev` can hold a session. A second one takes over, and the first stops with `another cc-effect dev took over session ...`.
+
+### Limits
+
+The hosted relay is shared, so each session has limits. A normal project never meets them.
+
+| Limit                      | Value                    | When you hit it                                                       |
+| -------------------------- | ------------------------ | --------------------------------------------------------------------- |
+| Computers per session      | 64                       | the 65th can't connect until another leaves                           |
+| Messages from one computer | bursts of 200, then 50/s | the rest are dropped; `dev` prints `sending too fast (a print loop?)` |
+| New sessions               | 20 a minute per address  | `dev` says to wait a minute                                           |
+| One message to a computer  | 128 KiB                  | refused: that's CC's own limit; `dev` splits programs for you         |
+
+If a program logs in a tight loop, its log lines are dropped past the limit but the program keeps running.
+
+## A local relay
+
+```sh
+bun run dev --local
+```
+
+`--local` runs the relay inside `dev`. Computers connect to your machine's LAN address, which CC: Tweaked blocks by default, so `dev` prints the rule to add. Put it in the world's `serverconfig/computercraft-server.toml` (for singleplayer, in the save folder), above the `host = "$private"` rule:
+
+```toml
+[[http.rules]]
+host = "192.168.1.20"   # the address in the printed wget URL
+action = "allow"
+```
+
+- `--port` (default 4318) and `--host` (default: your LAN IPv4) set the address computers use. Keep them the same between runs: a different address means a new session.
+- Only computers that can reach your machine can join: the same machine or the same network.
+
+## Your own relay
+
+The relay is a Cloudflare Worker in the cc-effect repository (`apps/relay`). Deploy it to your Cloudflare account with Alchemy, then point the CLI at it:
+
+```sh
+bun run dev --relay https://relay.example.com
+```
+
+Or set `CC_EFFECT_RELAY=https://relay.example.com` so every `dev` uses it. `--relay` wins over the variable, and `--local` can't be combined with `--relay`.
+
+## When something goes wrong
+
+| `dev` says                                               | What to do                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------- |
+| `the relay ... refused (426): ... update @cc-effect/cli` | `bun update @cc-effect/cli`                                         |
+| `could not reach the relay at ...`                       | Check your connection, or use `--local`                             |
+| `computer #4 runs agent protocol 1; this CLI speaks 2`   | Run the printed `wget` command on that computer to update its agent |
+| `relay rejected a frame from ...: sending too fast`      | A program is logging in a loop; slow it down                        |
+| `another cc-effect dev took over session ...`            | Another terminal (or machine) is running `dev` on this project      |
+
+On the computer, the agent prints `[cc-effect] ...` lines while no program is running: connecting, connection errors from CC, received files and crashes. `connection failed: Domain not permitted` means CC's HTTP rules block the relay; with `--local`, add the rule above.
