@@ -256,6 +256,23 @@
         "typescript": "6.0.2",
       },
     },
+    "packages/create-cc-effect": {
+      "name": "create-cc-effect",
+      "version": "0.0.0",
+      "bin": {
+        "create-cc-effect": "./src/main.ts",
+      },
+      "dependencies": {
+        "@effect/platform-bun": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@types/bun": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/protocol": {
       "name": "@cc-effect/protocol",
       "version": "0.0.0",
@@ -1105,6 +1122,8 @@
     "comma-separated-tokens": ["comma-separated-tokens@2.0.3", "", {}, "sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg=="],
 
     "compute-scroll-into-view": ["compute-scroll-into-view@3.2.2", "", {}, "sha512-X+jf3y2j3TbtxA3fq3/kBNiSnD1QlIChiIQdAc2Yo1LtOc0yjO1TzgxWJf8PwtKPGgSvSfWUlVvrb7vGx1eYWA=="],
+
+    "create-cc-effect": ["create-cc-effect@workspace:packages/create-cc-effect"],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
