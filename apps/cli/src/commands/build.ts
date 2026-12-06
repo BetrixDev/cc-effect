@@ -1,3 +1,4 @@
+import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Config from "effect/Config";
@@ -18,6 +19,10 @@ export class MissingPastebinKey extends Schema.TaggedError<
 >()("MissingPastebinKey", {}) {
   override get message() {
     return "--upload pastebin needs an API dev key: set PASTEBIN_API_KEY or pass --pastebin-key (https://pastebin.com/doc_api)";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 

@@ -1,10 +1,12 @@
 import { networkInterfaces } from "node:os";
-import { MAX_FRAME_BYTES } from "@cc-effect/protocol";
+import { MAX_FRAME_BYTES, PROTOCOL_VERSION } from "@cc-effect/protocol";
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
 import type { ComputerId, CreateSessionResponse, DevInbound } from "@cc-effect/protocol";
+import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Cause from "effect/Cause";
+import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -21,6 +23,7 @@ import type { Bundle } from "../services/Bundler.ts";
 import { makeDevChannel } from "../services/DevChannel.ts";
 import { localRelayRoutes } from "../services/LocalRelay.ts";
 import { RelayClient, RelayTarget } from "../services/RelayClient.ts";
+import { DEFAULT_RELAY_URL } from "../services/RelayDefaults.ts";
 import { openSession } from "../services/SessionStore.ts";
 
 const CHUNK_CHARS = MAX_FRAME_BYTES / 4;
@@ -35,6 +38,20 @@ const targetOf = (to: Option.Option<ComputerId>) =>
 
 const DEFAULT_PORT = 4318;
 
+/** `--local` and `--relay` name two different relays. */
+export class ConflictingRelayFlags extends Schema.TaggedError<
+  ConflictingRelayFlags,
+  { readonly brand: unique symbol }
+>()("ConflictingRelayFlags", {}) {
+  override get message() {
+    return "pass either --local or --relay, not both";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
 export class LocalRelayUnavailable extends Schema.TaggedError<
   LocalRelayUnavailable,
   { readonly brand: unique symbol }
@@ -44,6 +61,10 @@ export class LocalRelayUnavailable extends Schema.TaggedError<
 }) {
   override get message() {
     return `could not start the local relay on port ${this.port} (in use? pass --port)`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -118,6 +139,18 @@ const runSession = Effect.fn("runSession")(function* (
 
         yield* Ref.update(labels, (known) => new Map(known).set(from, message.label ?? "computer"));
 
+        if (message.protocol !== PROTOCOL_VERSION) {
+          return yield* Console.error(
+            [
+              `${yield* nameOf(from)} runs agent protocol ${message.protocol}; this CLI speaks ${PROTOCOL_VERSION}.`,
+              "Nothing is pushed to it until you update its agent by running on it:",
+              "",
+              `  wget run ${session.installUrl}`,
+              "",
+            ].join("\n"),
+          );
+        }
+
         const bundle = yield* Ref.get(latest);
 
         if (Option.isNone(bundle)) {
@@ -179,17 +212,26 @@ const runSession = Effect.fn("runSession")(function* (
 export const dev = Command.make(
   "dev",
   {
+    local: Flag.Boolean("local").pipe(
+      Flag.withDescription(
+        "Run the relay on this machine instead of the hosted one: works offline, but only computers on your LAN can reach it.",
+      ),
+      Flag.withDefault(false),
+    ),
     relay: Flag.String("relay").pipe(
-      Flag.withDescription("Relay base URL. Omit to run a local relay (localhost/LAN only)."),
+      Flag.withDescription(
+        `Relay base URL, for a self-hosted relay. Default: the CC_EFFECT_RELAY environment variable, else ${DEFAULT_RELAY_URL}.`,
+      ),
+      Flag.withFallbackConfig(Config.String("CC_EFFECT_RELAY")),
       Flag.optional,
     ),
     port: Flag.Int("port").pipe(
-      Flag.withDescription("Local relay port (without --relay). Keep it fixed so computers reconnect."),
+      Flag.withDescription("Local relay port (with --local). Keep it fixed so computers reconnect."),
       Flag.withDefault(DEFAULT_PORT),
     ),
     host: Flag.String("host").pipe(
       Flag.withDescription(
-        "Address computers use to reach the local relay (without --relay). Default: this machine's LAN IPv4.",
+        "Address computers use to reach the local relay (with --local). Default: this machine's LAN IPv4.",
       ),
       Flag.optional,
     ),
@@ -209,14 +251,17 @@ export const dev = Command.make(
     ),
   },
   Effect.fn(
-    function* ({ relay, port, host, project, newSession, entry }) {
+    function* ({ local, relay, port, host, project, newSession, entry }) {
       const path = yield* Path.Path;
       const root = path.resolve(project);
 
-      const target = Option.match(relay, {
-        onNone: () => RelayTarget.Local({ origin: `http://${Option.getOrElse(host, lanAddress)}:${port}` }),
-        onSome: (url) => RelayTarget.Remote({ url }),
-      });
+      if (local && Option.isSome(relay)) {
+        return yield* new ConflictingRelayFlags();
+      }
+
+      const target = local
+        ? RelayTarget.Local({ origin: `http://${Option.getOrElse(host, lanAddress)}:${port}` })
+        : RelayTarget.Remote({ url: Option.getOrElse(relay, () => DEFAULT_RELAY_URL) });
 
       const { session, resumed } = yield* openSession(target, root, newSession);
 
@@ -258,6 +303,6 @@ export const dev = Command.make(
   ),
 ).pipe(
   Command.withDescription(
-    "Open a relay session (a local relay unless --relay is given), then watch, push and hot-restart on every connected computer.",
+    "Open a relay session (the hosted relay unless --local or --relay), then watch, push and hot-restart on every connected computer.",
   ),
 );

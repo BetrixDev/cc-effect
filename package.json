@@ -33,7 +33,7 @@
     "test": "turbo run test",
     "lint": "oxlint",
     "format": "oxfmt",
-    "deploy": "bun run --cwd apps/relay deploy"
+    "deploy": "bun run --cwd apps/relay deploy --env-file stages/prod.env"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.2.0",

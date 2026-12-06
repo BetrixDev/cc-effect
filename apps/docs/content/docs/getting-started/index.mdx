@@ -1,0 +1,85 @@
+---
+title: Getting Started
+description: "Create a project, run it on a computer in Minecraft, and see every save run there."
+---
+
+cc-effect compiles TypeScript written with [Effect](https://effect.website) to Lua for CC: Tweaked computers. `cc-effect dev` rebuilds on every save, sends the program to your computers and restarts it there, and prints what they log in your terminal.
+
+## What you need
+
+- [Bun](https://bun.sh) 1.3 or newer. The CLI and the toolchain run on Bun.
+- Minecraft with CC: Tweaked, and a computer, turtle or pocket computer to run on. Its HTTP API must be on, which it is by default.
+
+## Create a project
+
+```sh
+bun create cc-effect my-base
+cd my-base
+bun run dev
+```
+
+`bun create cc-effect` writes the project and installs its dependencies:
+
+```
+my-base/
+├── src/main.ts      the program
+├── package.json     scripts: dev, build, typecheck
+├── tsconfig.json    the Lua settings, from @cc-effect/tsconfig
+└── .gitignore       node_modules, dist and .cc-effect
+```
+
+It refuses a directory that already has files in it. Pass `--skip-install` to write the files without running `bun install`.
+
+## Connect a computer
+
+`bun run dev` builds `src/main.ts`, opens a session on the hosted relay and prints a command:
+
+```
+New session p6AQWSDjXjOm.
+To add a computer, run on it:
+
+  wget run https://relay.cc-effect.com/s/p6AQWSDjXjOm/QEwc_tcWFr8v…
+
+built 3119a61a6b5118ec, pushing
+connected to relay
+```
+
+Type that command on the computer (or paste it: CC accepts Ctrl+V). It installs a small agent as the computer's `startup.lua`, connects, and receives the program. In your terminal:
+
+```
++ computer #4 connected
+[computer #4] tick 1
+[computer #4] tick 2
+```
+
+Run the same command on as many computers as you like; each save goes to all of them.
+
+<Callout title="The command is a key to your session" type="warn">
+Anyone who runs it joins their computer to your session and receives your program. Share it like a password.
+</Callout>
+
+## The dev loop
+
+Edit `src/main.ts` and save. `dev` rebuilds and every connected computer restarts with the new program. A build that fails is printed and the computers keep the last good one. A save that changes nothing in the output pushes nothing.
+
+- `Effect.log` and `print` reach your terminal as `[label #id] ...`; crashes arrive with their traceback.
+- The program is saved on the computer at `/app/main.lua`. After a reboot the computer runs it straight away, whether or not `dev` is running, then reconnects in the background.
+- Stop `dev` with Ctrl+C. Run it again later and the computers you set up reconnect by themselves: the session is saved in `.cc-effect/session.json`. Keep that file out of git (the generated `.gitignore` does).
+- `bun run typecheck` checks the project against the CC and Lua types.
+
+## Next
+
+<Cards>
+  <Card title="Relays" href="/docs/getting-started/relays">
+    The hosted relay, a relay on your own machine, sessions and limits.
+  </Card>
+  <Card title="Build and upload" href="/docs/getting-started/build-and-upload">
+    One Lua file for the finished program, put on Pastebin or catbox.
+  </Card>
+  <Card title="Turtles" href="/docs/turtles">
+    Moves, digging, fuel and navigation as an Effect service.
+  </Card>
+  <Card title="Peripherals" href="/docs/peripherals/modem">
+    Modems, monitors, inventories and RPC between computers.
+  </Card>
+</Cards>

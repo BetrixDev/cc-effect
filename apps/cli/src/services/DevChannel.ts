@@ -1,4 +1,4 @@
-import { DevEnvelopeJson, DevInboundJson } from "@cc-effect/protocol";
+import { CLOSE_REPLACED, CLOSE_SESSION_DELETED, DevEnvelopeJson, DevInboundJson } from "@cc-effect/protocol";
 import type { CreateSessionResponse, DevEnvelope, DevInbound } from "@cc-effect/protocol";
 import * as Console from "effect/Console";
 import * as Data from "effect/Data";
@@ -11,21 +11,35 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Socket from "effect/socket/Socket";
 
+import { devHeaders } from "./RelayDefaults.ts";
+
 const decodeInbound = Schema.decodeEffect(DevInboundJson);
 
 const encodeEnvelope = Schema.encodeEffect(DevEnvelopeJson);
 
-const REPLACED = 4000;
-
-/** Another `cc-effect dev` connected to this session; the relay keeps only the newest. */
-export class SessionTakenOver extends Data.TaggedError("SessionTakenOver")<{ readonly sessionId: string }> {
+/**
+ * The relay closed this CLI's socket for good: another `cc-effect dev` took the session (the relay keeps
+ * only the newest), or the session was deleted.
+ */
+export class SessionTakenOver extends Data.TaggedError("SessionTakenOver")<{
+  readonly sessionId: string;
+  readonly deleted: boolean;
+}> {
   override get message() {
-    return `another cc-effect dev took over session ${this.sessionId}; stopping this one`;
+    return this.deleted
+      ? `session ${this.sessionId} was deleted; run cc-effect dev again to open a new one`
+      : `another cc-effect dev took over session ${this.sessionId}; stopping this one`;
   }
 }
 
-const isReplaced = (error: Socket.SocketError) =>
-  error.reason._tag === "SocketCloseError" && error.reason.code === REPLACED;
+const closeCodeOf = (error: Socket.SocketError) =>
+  error.reason._tag === "SocketCloseError" ? error.reason.code : undefined;
+
+const isFinal = (error: Socket.SocketError) => {
+  const code = closeCodeOf(error);
+
+  return code === CLOSE_REPLACED || code === CLOSE_SESSION_DELETED;
+};
 
 const textOf = (chunk: Uint8Array | string) =>
   typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
@@ -55,7 +69,7 @@ export const makeDevChannel = Effect.fn("makeDevChannel")(function* (
 
   const connectOnce = Effect.gen(function* () {
     const socket = yield* Socket.makeWebSocket(url, {
-      headers: { Authorization: `Bearer ${session.devToken}` },
+      headers: { ...devHeaders, Authorization: `Bearer ${session.devToken}` },
     });
 
     const socketWriter = yield* socket.writer;
@@ -72,13 +86,21 @@ export const makeDevChannel = Effect.fn("makeDevChannel")(function* (
 
   yield* connectOnce.pipe(
     Effect.tapError((error) =>
-      isReplaced(error) ? Effect.void : Effect.logWarning("relay connection lost, reconnecting", error),
+      isFinal(error) ? Effect.void : Effect.logWarning("relay connection lost, reconnecting", error),
     ),
     Effect.retry({
       schedule: Schedule.min([Schedule.exponential("500 millis"), Schedule.spaced("10 seconds")]),
-      while: (error) => !isReplaced(error),
+      while: (error) => !isFinal(error),
     }),
-    Effect.catch(() => Deferred.fail(takenOver, new SessionTakenOver({ sessionId: session.sessionId }))),
+    Effect.catch((error) =>
+      Deferred.fail(
+        takenOver,
+        new SessionTakenOver({
+          sessionId: session.sessionId,
+          deleted: closeCodeOf(error) === CLOSE_SESSION_DELETED,
+        }),
+      ),
+    ),
     Effect.forkScoped,
   );
 

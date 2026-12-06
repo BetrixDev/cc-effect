@@ -16,7 +16,7 @@ const SavedSession = Schema.fromJsonString(
  * Reuses the project's saved session (`.cc-effect/session.json`) while its relay still accepts it, so
  * computers that were set up once reconnect on their own. Otherwise creates a session and saves it.
  * A local session is reused whenever its origin (LAN address and port) is unchanged: this process is
- * its relay, so there is nothing to ask.
+ * its relay, so there is nothing to ask. `fresh` deletes the saved remote session before replacing it.
  */
 export const openSession = Effect.fn("openSession")(function* (
   target: RelayTarget,
@@ -29,11 +29,17 @@ export const openSession = Effect.fn("openSession")(function* (
   const file = path.join(project, ".cc-effect", "session.json");
   const origin = originOf(target);
 
-  const saved = fresh
-    ? Option.none()
-    : yield* fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeEffect(SavedSession)), Effect.option);
+  const saved = yield* fs
+    .readFileString(file)
+    .pipe(Effect.flatMap(Schema.decodeEffect(SavedSession)), Effect.option);
 
-  if (Option.isSome(saved) && saved.value.relay === origin) {
+  if (fresh && Option.isSome(saved) && target._tag === "Remote" && saved.value.relay === origin) {
+    yield* client
+      .deleteSession(saved.value.relay, saved.value.session)
+      .pipe(Effect.catch((error) => Effect.logDebug("could not delete the replaced session", error)));
+  }
+
+  if (!fresh && Option.isSome(saved) && saved.value.relay === origin) {
     const valid =
       target._tag === "Local" || (yield* client.checkSession(saved.value.relay, saved.value.session));
 

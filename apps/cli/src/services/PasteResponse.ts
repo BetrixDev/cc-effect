@@ -1,3 +1,4 @@
+import * as CliError from "effect/cli/CliError";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -11,6 +12,10 @@ export class UploadFailed extends Schema.TaggedError<UploadFailed, { readonly br
 ) {
   override get message() {
     return `upload to ${this.host} failed: ${this.reason}`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
