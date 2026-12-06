@@ -2,7 +2,7 @@
   "name": "@cc-effect/advanced-peripherals",
   "version": "0.0.0",
   "private": true,
-  "description": "Advanced Peripherals (MC 1.21.1) for cc-effect: typed Effect handles for every AP block peripheral, with events as Streams.",
+  "description": "Advanced Peripherals (MC 1.21.1) for cc-effect: typed Effect handles for every AP block peripheral and turtle upgrade, with events as Streams.",
   "files": [
     "src"
   ],
