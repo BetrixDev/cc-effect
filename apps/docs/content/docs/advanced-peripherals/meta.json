@@ -1,4 +1,7 @@
 {
   "title": "Advanced Peripherals",
+  "description": "AP blocks & upgrades",
+  "icon": "Cpu",
+  "root": true,
   "pages": ["index", "chat-box", "player-detector", "storage", "world", "inventory", "colonies", "turtles"]
 }

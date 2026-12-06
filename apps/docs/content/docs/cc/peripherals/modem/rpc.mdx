@@ -92,7 +92,7 @@ const Server = RpcServer.layer(StorageRpcs).pipe(
 CcRuntime.runMain(Layer.launch(Server), { layer: Network.layer() });
 ```
 
-`ModemRpc.layerServer` provides the transport that `RpcServer.layer` needs. `modem` is any `Effect` that gives a `Modem`: a [`Peripheral.Service`](/docs/peripherals/modem#as-a-service) like `Network`, or `Peripheral.find(Modem)`.
+`ModemRpc.layerServer` provides the transport that `RpcServer.layer` needs. `modem` is any `Effect` that gives a `Modem`: a [`Peripheral.Service`](/docs/cc/peripherals/modem#as-a-service) like `Network`, or `Peripheral.find(Modem)`.
 
 ## Call it [#call]
 

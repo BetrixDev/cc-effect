@@ -5,6 +5,12 @@ const withMDX = createMDX();
 
 const config: NextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    return [
+      { source: "/docs", destination: "/docs/getting-started", permanent: false },
+      { source: "/docs/peripherals/:path*", destination: "/docs/cc/peripherals/:path*", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {

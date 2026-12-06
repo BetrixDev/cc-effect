@@ -1,0 +1,7 @@
+{
+  "title": "Core",
+  "description": "Runtime & peripherals",
+  "icon": "Box",
+  "root": true,
+  "pages": ["peripherals"]
+}

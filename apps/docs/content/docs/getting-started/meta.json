@@ -1,4 +1,7 @@
 {
   "title": "Getting Started",
+  "description": "CLI & project setup",
+  "icon": "Rocket",
+  "root": true,
   "pages": ["index", "relays", "build-and-upload"]
 }
