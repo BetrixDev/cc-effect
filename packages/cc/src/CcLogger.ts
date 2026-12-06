@@ -37,7 +37,55 @@ const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
 
 const formatPart = (part: unknown) => (typeof part === "string" ? part : Formatter.format(part));
 
-/** Writes `12:34:56 INFO message` lines to a CC terminal, the level in colour and a Cause in red. */
+interface Reported {
+  readonly _tag?: unknown;
+}
+
+const isReported = (value: unknown): value is Reported => typeof value === "object" && value !== null;
+
+const HIDDEN = new Set(["_tag", "message", "stack", "name", "cause"]);
+
+const fieldsOf = (error: Reported) =>
+  Object.entries(error)
+    .filter(([key]) => !HIDDEN.has(key))
+    .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    .map(([key, value]: readonly [string, unknown]) => `${key}=${formatPart(value)}`)
+    .join(" ");
+
+const nameOf = (error: Reported) => {
+  if (typeof error._tag === "string") {
+    return error._tag;
+  }
+
+  return error instanceof Error ? error.name : "Error";
+};
+
+const describe = (error: unknown) => {
+  if (!isReported(error)) {
+    return formatPart(error);
+  }
+
+  const message = error instanceof Error ? error.message : "";
+
+  return [`${nameOf(error)}:`, message, fieldsOf(error)].filter((part) => part !== "").join(" ");
+};
+
+const summaryOf = (cause: Cause.Cause<unknown>) =>
+  cause.reasons
+    .map((reason) => {
+      if (Cause.isFailReason(reason)) {
+        return describe(reason.error);
+      }
+
+      return Cause.isDieReason(reason) ? describe(reason.defect) : "interrupted";
+    })
+    .join("\n");
+
+/**
+ * Writes `12:34:56 INFO message` lines to a CC terminal, the level in colour and a Cause in red, as
+ * one line per error (`OutOfFuel: direction=up moved=0`). The agent, when there is one, gets the
+ * full Cause with its stack traces.
+ */
 export const make = (redirect: ITerminal) =>
   Logger.make(({ cause, date, logLevel, message }) => {
     const parts: ReadonlyArray<unknown> = Array.isArray(message) ? message : [message];
@@ -73,7 +121,7 @@ export const make = (redirect: ITerminal) =>
         redirect.setTextColour(colours.red);
       }
 
-      printUnsafe(redirect, pretty);
+      printUnsafe(redirect, summaryOf(cause));
 
       redirect.setTextColour(previous);
     }

@@ -1,0 +1,65 @@
+---
+title: Testing with TurtleSim
+description: "Run turtle programs against a simulated world, on any computer, without Minecraft."
+---
+
+`TurtleSim.make` builds a turtle in a simulated world. It answers every turtle call the way CC: Tweaked does, with the same values and the same refusal messages, but at once instead of over game ticks. Because the simulation sits underneath the `Turtle` service, your program and the library's code run unchanged: only the layer differs.
+
+```ts
+import { Pose, Turtle, TurtleSim } from "@cc-effect/turtle";
+import * as Effect from "effect/Effect";
+
+const sim = TurtleSim.make({
+  fuel: 100,
+  equipped: { right: "minecraft:diamond_pickaxe" },
+  inventory: [{ slot: 1, name: "minecraft:torch", count: 16 }],
+  blocks: [
+    { x: 0, y: 0, z: -1, name: "minecraft:stone", drops: [{ name: "minecraft:cobblestone", count: 1 }] },
+    { x: 0, y: 0, z: 2, name: "minecraft:chest", inventory: { size: 27 } },
+  ],
+  entities: [{ x: 1, y: 0, z: 0, name: "minecraft:zombie" }],
+});
+
+const result = yield* program.pipe(Effect.provide(sim.layer));
+
+const { position, facing, fuel, inventory } = yield* sim.snapshot;
+const chest = yield* sim.itemsAt({ x: 0, y: 0, z: 2 });
+```
+
+The simulated turtle starts at 0, 0, 0 facing north unless the world says otherwise. Anything the world doesn't list is air.
+
+## The world
+
+| Field                | Meaning                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `position`, `facing` | Where the turtle starts                                                                        |
+| `fuel`, `fuelLimit`  | 0 and 20000 if not given; `fuel: "unlimited"` for servers without fuel                         |
+| `inventory`          | Stacks by slot                                                                                 |
+| `equipped`           | Item ids on `left` and `right`                                                                 |
+| `blocks`             | Blocks by position: `drops`, `unbreakable`, `state`, `tags`, and an `inventory` for containers |
+| `entities`           | Mobs: they block moves, and one hit kills                                                      |
+| `items`              | What the simulation knows about items: `fuel`, `maxCount`, `tags`, `upgrade`, `displayName`    |
+| `recipes`            | Shapeless recipes `craft` can make                                                             |
+| `height`             | The world's height limits, -64 to 319 if not given                                             |
+| `gps`                | Whether `sim.locate` answers (true if not given)                                               |
+
+Coal, charcoal, coal blocks, lava buckets and sticks burn, and any id ending in `_pickaxe`, `_axe`, `_shovel`, `_hoe` or `_sword` is a tool that digs and attacks.
+
+## Pose in the simulation
+
+`Pose.layerNative` tracks a simulated turtle the same way `Pose.layer` tracks a real one; `sim.locate` stands in for GPS:
+
+```ts
+const layer = Pose.layerNative(sim.native, { gps: true, locate: sim.locate });
+```
+
+Compare `pose.location` with `sim.snapshot` to check that tracking and navigation agree with where the turtle really went.
+
+## Checking what happened
+
+- `snapshot`: position, facing, fuel, selected slot, inventory and equipment.
+- `blockAt(position)` and `itemsAt(position)`: a block, and the items in a container or lying on the ground there.
+- `setBlock(position, block)`: change the world mid-test, to block a path or open one.
+- `calls`: every turtle function called, in order, to check what a program did and that fibers didn't interleave.
+
+The simulation is not Minecraft. Gravel doesn't fall, mobs don't move, and recipes are shapeless. Check a program in a world before trusting it with a real base.

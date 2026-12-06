@@ -1,0 +1,124 @@
+---
+title: Turtles
+description: "Drive a CC turtle as an Effect service: moves, digging, placing, inventory, fuel and crafting, with errors you catch by cause."
+---
+
+`@cc-effect/turtle` makes the turtle a program runs on a service, `Turtle`. Every action is an `Effect`; finding nothing is a value and being unable to act is a typed error, named for its cause.
+
+```ts
+import { CcRuntime } from "@cc-effect/cc";
+import { Turtle } from "@cc-effect/turtle";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const turtle = yield* Turtle;
+
+  yield* turtle.refuel({ until: 100 });
+
+  for (let step = 0; step < 16; step++) {
+    yield* turtle.dig();
+
+    yield* turtle.forward();
+
+    if (step % 8 === 0) {
+      yield* turtle.place("up", { item: "minecraft:torch" });
+    }
+  }
+}).pipe(Effect.catchTag("OutOfFuel", () => Effect.logError("stranded")));
+
+CcRuntime.runMain(program, { layer: Turtle.layer });
+```
+
+`Turtle.layer` fails with `NotATurtle` on a computer that isn't one. To track where the turtle is and send it places, provide [`Pose.layer`](/docs/turtles/pose) instead, which provides `Turtle` too.
+
+## Installing
+
+```sh
+bun add @cc-effect/turtle
+```
+
+It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already has.
+
+## Directions and slots
+
+Actions that face a block take a direction, `"front"` if not given: `dig()`, `dig("up")`, `inspect("down")`. There is one `dig`, not `dig`, `digUp` and `digDown`.
+
+Actions that use items (`place`, `drop`, `compare`, `refuel`, `equip`) take the slot to use from their options:
+
+```ts
+yield* turtle.place("front", { slot: 3 }); // slot 3
+yield* turtle.place("front", { item: "minecraft:torch" }); // the first slot holding torches
+yield* turtle.place("front", { item: "#minecraft:logs" }); // the first slot holding any log
+yield* turtle.place("front", { item: (stack) => stack.count > 32 }); // the first slot that passes
+yield* turtle.place(); // the selected slot
+```
+
+The turtle selects that slot and leaves it selected. A tag reads each slot's details, which takes a game tick per occupied slot; ids and predicates don't.
+
+## Actions
+
+| Action                                | Gives                                    | Fails with                                      |
+| ------------------------------------- | ---------------------------------------- | ----------------------------------------------- |
+| `forward(n?)`, `back`, `up`, `down`   | `void`, after `n` steps (1 if not given) | `Obstructed`, `OutOfFuel`, `WorldLimit`         |
+| `turnLeft`, `turnRight`, `turnAround` | `void`                                   |                                                 |
+| `dig(direction?, { tool? })`          | `false` if there was nothing to dig      | `NoTool`, `Unbreakable`                         |
+| `attack(direction?, { tool? })`       | `false` if there was nothing to hit      | `NoTool`                                        |
+| `place(direction?, from & { text? })` | `void`                                   | `ItemNotFound`, `CannotPlace`                   |
+| `detect(direction?)`                  | whether a block is there                 |                                                 |
+| `inspect(direction?)`                 | `Option<Block>`: name, state, tags       |                                                 |
+| `compare(direction?, from?)`          | whether the block is the slot's item     | `ItemNotFound`                                  |
+| `drop(direction?, from & { count? })` | how many items went                      | `ItemNotFound`, `InventoryFull`                 |
+| `suck(direction?, { count? })`        | `false` if there was nothing to take     | `InventoryFull`                                 |
+| `craft({ limit? })`                   | `void`                                   | `NoWorkbench`, `NoRecipe`                       |
+| `equip(side, from)`, `unequip(side)`  | `void`; the slot the upgrade went to     | `NotAnUpgrade`, `ItemNotFound`, `InventoryFull` |
+| `refuel({ ...from, count?, until? })` | the new fuel level                       | `NotFuel`, `ItemNotFound`, `NotEnoughFuel`      |
+
+Any of them can also fail with `TurtleActionFailed`, carrying CC's own reason, when CC refuses for a reason this library doesn't know (a mod's protection, say).
+
+A failed multi-step move says how far it got: `Obstructed`, `OutOfFuel` and `WorldLimit` carry `moved`.
+
+`refuel({ until: 1000 })` burns only as many items as it takes to reach the level (or the fuel limit), trying each slot (or each slot holding an `item` match) and skipping what doesn't burn. It fails with `NotEnoughFuel` if it runs out of items first. Without `item`, anything that burns is fair game, chests and planks included, so name the fuel: `refuel({ until: 1000, item: "#minecraft:coals" })`. `fuel` is `Infinity` on servers that don't use fuel.
+
+## Inventory
+
+```ts
+const stacks = yield* turtle.list; // the occupied slots: slot, name, count, nbt
+const logs = yield* turtle.find("#minecraft:logs"); // Option<Stack>
+const coal = yield* turtle.count("minecraft:coal"); // across every slot
+const free = yield* turtle.emptySlots;
+const detail = yield* turtle.item(3); // Option<ItemDetail>: display name, tags, durability, ...
+
+yield* turtle.transfer({ from: 1, to: 16, count: 8 });
+yield* turtle.compact; // merges partial stacks of the same item
+```
+
+`changes` is a `Stream` of each change to the inventory (CC's `turtle_inventory` event).
+
+## Fibers
+
+A turtle is one body, so the `Turtle` service runs one action at a time: an action that moves the turtle, changes the world or picks a slot waits for the one before it, whichever fiber started it. Reading the inventory or fuel doesn't wait.
+
+To run a sequence with nothing from another fiber in between, wrap it in `exclusive`:
+
+```ts
+yield* turtle.exclusive(
+  Effect.gen(function* () {
+    yield* turtle.turnAround;
+    yield* turtle.drop("front", { item: "minecraft:cobblestone" });
+    yield* turtle.turnAround;
+  }),
+);
+```
+
+`exclusive` nests: the actions inside it, and any `exclusive` inside those, don't wait for themselves. Every call to CC runs through `Raw.call`, so other fibers (a UI on a monitor, a modem listener) keep running while the turtle moves.
+
+## Crafting
+
+A turtle with a crafting table equipped crafts from its inventory: the recipe laid out in the top-left 3×3 slots and nothing else in the inventory, as in CC.
+
+```ts
+yield* turtle.craft({ limit: 0 }); // checks the recipe without crafting
+yield* turtle.craft(); // up to 64 crafts
+```
+
+Without a crafting table it fails with `NoWorkbench`; with items that don't make a recipe, `NoRecipe`.

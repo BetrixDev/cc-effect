@@ -181,6 +181,25 @@
         "vitest": "catalog:",
       },
     },
+    "examples/turtle": {
+      "name": "@cc-effect/example-turtle",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "@cc-effect/turtle": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/cli": "workspace:*",
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+      },
+    },
     "packages/advanced-peripherals": {
       "name": "@cc-effect/advanced-peripherals",
       "version": "0.0.0",
@@ -306,6 +325,26 @@
         "typescript-to-lua": "^1.37.0",
       },
     },
+    "packages/turtle": {
+      "name": "@cc-effect/turtle",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
+      },
+    },
     "packages/ui": {
       "name": "@cc-effect/ui",
       "version": "0.0.0",
@@ -405,6 +444,8 @@
 
     "@cc-effect/example-storage": ["@cc-effect/example-storage@workspace:examples/storage"],
 
+    "@cc-effect/example-turtle": ["@cc-effect/example-turtle@workspace:examples/turtle"],
+
     "@cc-effect/protocol": ["@cc-effect/protocol@workspace:packages/protocol"],
 
     "@cc-effect/relay": ["@cc-effect/relay@workspace:apps/relay"],
@@ -418,6 +459,8 @@
     "@cc-effect/tsconfig": ["@cc-effect/tsconfig@workspace:packages/tsconfig"],
 
     "@cc-effect/tstl-plugin": ["@cc-effect/tstl-plugin@workspace:packages/tstl-plugin"],
+
+    "@cc-effect/turtle": ["@cc-effect/turtle@workspace:packages/turtle"],
 
     "@cc-effect/ui": ["@cc-effect/ui@workspace:packages/ui"],
 
@@ -1565,6 +1608,8 @@
 
     "@cc-effect/example-storage/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
+    "@cc-effect/example-turtle/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
     "@cc-effect/spike-effect-on-cobalt/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/spike-effect-on-cobalt/typescript-to-lua": ["typescript-to-lua@1.37.5", "", { "dependencies": { "@typescript-to-lua/language-extensions": "1.19.0", "enhanced-resolve": "5.8.2", "picomatch": "^2.3.1", "resolve": "^1.15.1", "source-map": "^0.7.3" }, "peerDependencies": { "typescript": "6.0.2" }, "bin": { "tstl": "dist/tstl.js" } }, "sha512-7Ec9cgreArR/h6aszCgJ3z67e//o6OAQCL86XSoWsTZgDXhUdV7nrk51v1AzRC+yMH5Im944G9NrlzkQlxG4FQ=="],
@@ -1572,6 +1617,8 @@
     "@cc-effect/toolchain/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/toolchain/typescript-to-lua": ["typescript-to-lua@1.37.5", "", { "dependencies": { "@typescript-to-lua/language-extensions": "1.19.0", "enhanced-resolve": "5.8.2", "picomatch": "^2.3.1", "resolve": "^1.15.1", "source-map": "^0.7.3" }, "peerDependencies": { "typescript": "6.0.2" }, "bin": { "tstl": "dist/tstl.js" } }, "sha512-7Ec9cgreArR/h6aszCgJ3z67e//o6OAQCL86XSoWsTZgDXhUdV7nrk51v1AzRC+yMH5Im944G9NrlzkQlxG4FQ=="],
+
+    "@cc-effect/turtle/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/ui/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
