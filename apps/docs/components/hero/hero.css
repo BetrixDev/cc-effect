@@ -14,7 +14,7 @@
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
   position: relative;
-  height: 100dvh;
+  height: max(100dvh, 38rem); /* short landscape phones scroll rather than crush the stage */
   margin-top: -3.5rem; /* sit under the transparent nav */
   padding-top: 3.5rem;
   display: grid;
@@ -94,17 +94,6 @@
   transform: translateY(-50%);
   width: min(48cqw, 30rem);
 }
-@container (aspect-ratio < 1) {
-  .hb-panel-pos {
-    top: 2%;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(94cqw, 30rem);
-  }
-  .hb-panel {
-    font-size: 9.5px !important;
-  }
-}
 .hb-panel {
   border-radius: 0.6rem;
   border: 1px solid rgb(255 255 255 / 0.1);
@@ -112,9 +101,13 @@
   backdrop-filter: blur(8px);
   box-shadow: 0 20px 60px -20px rgb(0 0 0 / 0.8);
   font-family: var(--mono);
-  font-size: clamp(8.5px, 2cqh, 12.5px);
+  font-size: clamp(9px, 2cqh, 12.5px);
   line-height: 1.6;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100cqh - 2rem);
+  pointer-events: auto;
 }
 .hb-panel-tab {
   padding: 0.45em 0.9em;
@@ -123,12 +116,34 @@
   font-size: 0.92em;
 }
 .hb-code {
+  min-height: 0;
   padding: 0.6em 0;
   color: #d4d7de;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
 }
 .hb-line {
   white-space: pre;
   padding: 0 0.9em;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* portrait or narrow (matches isStacked in stations.ts): panel above the computer, capped so the
+   scene below stays visible; scroll for the rest */
+@container (aspect-ratio < 1) or (width < 40rem) {
+  .hb-panel-pos {
+    top: 2%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94cqw, 30rem);
+  }
+  .hb-panel {
+    font-size: 10.5px;
+    max-height: 52cqh;
+  }
 }
 .hb-k {
   color: #c792ea;
@@ -220,6 +235,9 @@
   pointer-events: none;
 }
 .hb-sel-label {
+  max-width: calc(100vw - 2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -241,4 +259,10 @@
   background: var(--cc-lime);
   transform-origin: left center;
   transform: scaleX(0);
+}
+
+@media (max-height: 500px) {
+  .hb-foot {
+    gap: 1.9rem;
+  }
 }

@@ -71,6 +71,7 @@ export function Hero() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const codeRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLParagraphElement>(null);
   const selRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -260,6 +261,10 @@ export function Hero() {
     };
   }, [go]);
 
+  useEffect(() => {
+    codeRef.current?.scrollTo(0, 0);
+  }, [shown]);
+
   const scene = SCENES[active];
   const program = PROGRAMS[shown];
 
@@ -280,7 +285,7 @@ export function Hero() {
           <div className="hb-panel-pos">
             <div className="hb-panel" ref={panelRef} style={{ opacity: 0 }}>
               <div className="hb-panel-tab">{program.file}</div>
-              <div className="hb-code">
+              <div className="hb-code" ref={codeRef} tabIndex={-1}>
                 {program.lines.map((line, i) => (
                   <div key={i} className="hb-line">
                     {tokens(line).map((t, j) =>

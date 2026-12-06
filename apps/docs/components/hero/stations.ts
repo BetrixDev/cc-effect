@@ -61,18 +61,23 @@ const SCREEN_RIGHT = v(Math.cos(AZIMUTH), 0, -Math.sin(AZIMUTH));
 /** A point at a station, offset in blocks. */
 export const stationPoint = (id: StationId, offset: THREE.Vector3) => STATIONS[id].clone().add(offset);
 
+/** Stage width, in px, below which the code panel stacks above the computer. Matches hero.css. */
+const STACK_BELOW = 640;
+
+/** Whether the code panel sits above the computer (portrait or narrow stage) rather than beside it. */
+export const isStacked = (width: number, height: number) => width < height || width < STACK_BELOW;
+
 /**
  * Where the camera sits to frame a station at this aspect ratio, leaving room for the code panel:
- * to the left in landscape, above in portrait.
+ * to the left in landscape, above when stacked.
  */
-export const shotFor = (id: StationId, aspect: number) => {
-  const portrait = aspect < 1;
-  const [needH, needW] = FRAME[id][portrait ? "portrait" : "landscape"];
+export const shotFor = (id: StationId, aspect: number, stacked: boolean) => {
+  const [needH, needW] = FRAME[id][stacked ? "portrait" : "landscape"];
   const visH = Math.max(needH, needW / aspect);
   const visW = visH * aspect;
   const target = STATIONS[id].clone().add(SUBJECT[id]);
 
-  if (portrait) {
+  if (stacked) {
     target.y += visH * 0.22;
   } else {
     target.addScaledVector(SCREEN_RIGHT, -visW * 0.2);
