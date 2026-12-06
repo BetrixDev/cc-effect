@@ -2,6 +2,7 @@ import type { Gps } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { DigError, MoveError } from "../errors/failures.ts";
+import { NotEnoughFuel } from "../errors/items.ts";
 import { Blocked } from "../errors/pose.ts";
 import type { TurtleApi } from "../Turtle.ts";
 import type { Direction } from "../types.ts";
@@ -10,7 +11,10 @@ import type { Journal } from "./journal.ts";
 import type { Axis, Facing, GoToOptions } from "./types.ts";
 
 /** What `goTo` can fail with. */
-export type GoToError = MoveError | DigError | Blocked;
+export type GoToError = MoveError | DigError | Blocked | NotEnoughFuel;
+
+const distance = (from: Gps.Position, to: Gps.Position) =>
+  Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + Math.abs(to.z - from.z);
 
 const AXES: ReadonlyArray<Axis> = ["x", "y", "z"];
 
@@ -78,10 +82,33 @@ export const navigation = (turtle: TurtleApi, journal: Journal) => {
     return Effect.andThen(face(facingAlong(axis, sign)), advance("forward", options));
   };
 
+  const fuelFor = (steps: number, burn: GoToOptions["refuel"]) =>
+    Effect.gen(function* () {
+      const level = yield* turtle.fuel;
+
+      if (level >= steps) {
+        return;
+      }
+
+      if (burn === undefined) {
+        return yield* new NotEnoughFuel({ level, wanted: steps });
+      }
+
+      yield* turtle.refuel({ until: steps, item: burn }).pipe(
+        Effect.catchTags({
+          ItemNotFound: () => Effect.fail(new NotEnoughFuel({ level, wanted: steps })),
+          NotFuel: () => Effect.fail(new NotEnoughFuel({ level, wanted: steps })),
+        }),
+      );
+    });
+
   const goTo = (target: Gps.Position, options?: GoToOptions): Effect.Effect<void, GoToError> =>
     turtle.exclusive(
       Effect.gen(function* () {
-        const order = options?.order ?? defaultOrder((yield* here).position, target);
+        const start = (yield* here).position;
+        const order = options?.order ?? defaultOrder(start, target);
+
+        yield* fuelFor(distance(start, target), options?.refuel);
 
         for (;;) {
           const { position } = yield* here;

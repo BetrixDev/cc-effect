@@ -1,4 +1,5 @@
 import type { Gps } from "@cc-effect/cc";
+import type { ItemMatch } from "../types.ts";
 
 /** Which way the turtle faces: north is -z, east is +x. */
 export type Facing = "north" | "east" | "south" | "west";
@@ -25,6 +26,11 @@ export interface GoToOptions {
   readonly order?: ReadonlyArray<Axis> | undefined;
   /** How many times to clear the way for one step, for falling gravel and mobs (10 if not given). */
   readonly retries?: number | undefined;
+  /**
+   * Items it may burn when the fuel won't cover the trip (`"#minecraft:coals"`, say). If not given,
+   * a trip the fuel won't cover fails with `NotEnoughFuel` before the turtle moves.
+   */
+  readonly refuel?: ItemMatch | undefined;
 }
 
 /** How the `Pose` layer finds out where the turtle starts. */

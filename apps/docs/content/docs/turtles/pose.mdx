@@ -75,6 +75,8 @@ It waits without stopping other fibers.
 
 `goTo` moves one axis at a time towards the target. When a step is blocked it takes a different axis, so it gets around single obstacles; it fails with `Blocked` when no step brings it closer.
 
+Before it moves, `goTo` checks that the fuel covers the trip (one per block of distance; turns and digging are free). If not, it fails with `NotEnoughFuel` without moving, rather than running dry halfway. With `refuel`, it first burns the items you allow, as many as the trip needs.
+
 ```ts
 yield* pose.goTo({ x: 10, y: 64, z: -3 });
 yield* pose.goTo(home, { dig: true }); // tunnel through what's in the way
@@ -87,6 +89,7 @@ yield* pose.goTo(target, { order: ["y", "x", "z"] }); // climb first
 | `attack`  | `true`                                        | Attack mobs in the way                                                   |
 | `order`   | up first if the target is higher, else across | Which axes to close first                                                |
 | `retries` | `10`                                          | How many times to clear one step: gravel and sand fall back, mobs return |
+| `refuel`  | none                                          | Items it may burn when the fuel is short: `"#minecraft:coals"`, say      |
 
 It doesn't search for a path: in a maze, plan the route yourself and `goTo` each corner. `goTo` holds the turtle for the whole trip, like `exclusive`.
 

@@ -1,8 +1,9 @@
 import { CcRuntime, Gps } from "@cc-effect/cc";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
-import { Pose, Turtle, TurtleSim } from "../src/index.ts";
+import { OutOfFuel, Pose, Turtle, TurtleSim } from "../src/index.ts";
 import type { Location } from "../src/index.ts";
 
 const record = (line: string) =>
@@ -163,6 +164,38 @@ const savingChecks = Effect.gen(function* () {
   );
 });
 
+const thirsty = TurtleSim.make({
+  fuel: 2,
+  inventory: [
+    { slot: 1, name: "minecraft:chest", count: 1 },
+    { slot: 2, name: "minecraft:coal", count: 3 },
+  ],
+  items: { "minecraft:chest": { fuel: 300 } },
+});
+
+const fuelChecks = Effect.gen(function* () {
+  const turtle = yield* Turtle;
+  const pose = yield* Pose;
+
+  yield* trace("too far", pose.goTo({ x: 0, y: 0, z: -5 }), done);
+
+  yield* trace("did not move", pose.location, where);
+
+  yield* trace(
+    "refuel from coal",
+    Effect.andThen(pose.goTo({ x: 0, y: 0, z: -5 }, { refuel: "minecraft:coal" }), turtle.list),
+    (stacks) => stacks.map((stack) => `${stack.name}x${stack.count}`).join(","),
+  );
+
+  yield* trace("arrived", pose.location, where);
+
+  yield* trace(
+    "no coal left to burn",
+    pose.goTo({ x: 0, y: 0, z: -500 }, { refuel: "minecraft:charcoal" }),
+    done,
+  );
+});
+
 const program = Effect.gen(function* () {
   print("pose ready");
 
@@ -187,6 +220,12 @@ const program = Effect.gen(function* () {
   );
 
   yield* savingChecks;
+
+  yield* Effect.provide(fuelChecks, Pose.layerNative(thirsty.native));
+
+  yield* Effect.logError(Cause.fail(new OutOfFuel({ direction: "up", moved: 2 })));
+
+  yield* Effect.logError(Cause.die(new Error("boom")));
 
   print("pose done");
 });

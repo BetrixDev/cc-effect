@@ -77,7 +77,7 @@ Any of them can also fail with `TurtleActionFailed`, carrying CC's own reason, w
 
 A failed multi-step move says how far it got: `Obstructed`, `OutOfFuel` and `WorldLimit` carry `moved`.
 
-`refuel({ until: 1000 })` burns only as many items as it takes to reach the level (or the fuel limit), trying each slot (or each slot holding an `item` match) and skipping what doesn't burn. It fails with `NotEnoughFuel` if it runs out of items first. `fuel` is `Infinity` on servers that don't use fuel.
+`refuel({ until: 1000 })` burns only as many items as it takes to reach the level (or the fuel limit), trying each slot (or each slot holding an `item` match) and skipping what doesn't burn. It fails with `NotEnoughFuel` if it runs out of items first. Without `item`, anything that burns is fair game, chests and planks included, so name the fuel: `refuel({ until: 1000, item: "#minecraft:coals" })`. `fuel` is `Infinity` on servers that don't use fuel.
 
 ## Inventory
 

@@ -50,6 +50,19 @@ describe.skipIf(!(await hasJdk()))("Pose, crafting and GPS on a headless CC: Twe
       "next run: ok 10,5,13 south",
       "cut off after moving: ok 10,5,14 south",
       "cut off before moving: ok 10,5,13 south",
+      "too far: error NotEnoughFuel",
+      "did not move: ok 0,0,0 north",
+      "refuel from coal: ok minecraft:chestx1,minecraft:coalx2",
+      "arrived: ok 0,0,-5 north",
+      "no coal left to burn: error NotEnoughFuel",
     ]);
+
+    const screen = run.screen.join("").replaceAll(/[\s|]/gu, "");
+
+    expect(screen, run.output).toContain("ERROROutOfFuel:direction=upmoved=2");
+
+    expect(screen, run.output).toContain("ERRORError:boom");
+
+    expect(run.screen.join("\n"), run.output).not.toContain(".lua:");
   });
 });
