@@ -17,7 +17,7 @@ const base = (value: Lua.LuaValue) =>
         ...fields,
         raw,
         tags: tagsOf(raw),
-        fingerprint: opt(raw, "fingerprint", Lua.string),
+        fingerprint: Option.orElse(opt(raw, "fingerprint", Lua.string), () => opt(raw, "nbt", Lua.string)),
         isCraftable: opt(raw, "isCraftable", Lua.boolean),
       })),
     ),
@@ -46,7 +46,9 @@ export const fluidStack: Lua.Decoder<FluidStack> = (value) =>
     type: "fluid",
     ...stack,
     components: opt(stack.raw, "components", Lua.record),
-    fluidType: opt(stack.raw, "fluidType", Lua.record),
+    fluidType: Option.orElse(opt(stack.raw, "fluidType", Lua.record), () =>
+      opt(stack.raw, "type", Lua.record),
+    ),
   }));
 
 /** A Mekanism chemical stack. */

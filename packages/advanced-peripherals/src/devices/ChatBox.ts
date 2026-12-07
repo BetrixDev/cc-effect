@@ -3,6 +3,7 @@ import type * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { confirm, positional } from "../internal/call.ts";
 import type { ApFailure } from "../internal/call.ts";
+import { hasMethod, isUuid } from "../internal/versions.ts";
 import type { FormattingCode, TextComponent } from "./text.ts";
 
 /**
@@ -75,8 +76,6 @@ const decoration = (options: SendOptions | undefined) => [
   options?.brackets ?? "[]",
   options?.bracketColor ?? "",
 ];
-
-const isUuid = (value: string) => value.length === 36 && value.charAt(8) === "-" && value.charAt(23) === "-";
 
 const message = (username: unknown, text: unknown, uuid: unknown, hidden: unknown, utf8: unknown) =>
   typeof username === "string" && typeof text === "string"
@@ -181,7 +180,5 @@ const legacyChatBox = (device: Peripheral.Device): ChatBox => ({
  * the `chat` event; a Chat Box without `sendMessageToPlayer` is one of those.
  */
 export const ChatBox = Peripheral.kind(["chat_box", "chatBox"], (device): ChatBox =>
-  (peripheral.getMethods(device.name) ?? []).includes("sendMessageToPlayer")
-    ? legacyChatBox(device)
-    : modernChatBox(device),
+  hasMethod(device, "sendMessageToPlayer") ? legacyChatBox(device) : modernChatBox(device),
 );

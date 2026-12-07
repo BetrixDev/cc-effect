@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { position } from "../internal/encode.ts";
+import { hasMethod, isUuid } from "../internal/versions.ts";
 import { dimensionChanges, playerJoins, playerLeaves } from "./PlayerEvents.ts";
 import type { DimensionChange, PlayerJoin } from "./PlayerEvents.ts";
 import type { Position } from "../types/common.ts";
@@ -118,6 +119,23 @@ const playerInfo: Lua.Decoder<PlayerInfo> = (value) =>
     raw,
   }));
 
+const rounded =
+  (decimals: number) =>
+  (info: PlayerInfo): PlayerInfo => {
+    const scale = 10 ** decimals;
+    const round = (n: number) => Math.floor(n * scale + 0.5) / scale;
+
+    return { ...info, x: round(info.x), y: round(info.y), z: round(info.z) };
+  };
+
+const clickOf = (name: string, first: unknown, second: unknown, third: unknown) => {
+  if (first === name && typeof second === "string" && isUuid(second) && typeof third === "string") {
+    return [{ username: third }];
+  }
+
+  return typeof first === "string" && second === name ? [{ username: first }] : [];
+};
+
 const offline =
   <B>(fallback: B) =>
   <A>(
@@ -138,13 +156,18 @@ export const PlayerDetector = Peripheral.kind(
     const check = (method: string, ...args: ReadonlyArray<unknown>) =>
       device.get(Lua.boolean, method, ...args).pipe(offline(false));
 
+    const modern = !hasMethod(device, "getPlayerPos");
+
     return {
       name: device.name,
       online: names("getOnlinePlayers"),
       player: (username, options) =>
-        device
-          .get(Lua.optional(playerInfo), "getPlayerPos", username, options?.decimals ?? 0)
-          .pipe(offline(Option.none())),
+        (modern
+          ? device
+              .get(Lua.optional(playerInfo), "getPlayer", username)
+              .pipe(Effect.map(Option.map(rounded(options?.decimals ?? 0))))
+          : device.get(Lua.optional(playerInfo), "getPlayerPos", username, options?.decimals ?? 0)
+        ).pipe(offline(Option.none())),
       inRange: (range) => names("getPlayersInRange", range),
       inArea: (from, to) => names("getPlayersInCoords", position(from), position(to)),
       inCuboid: (width, height, depth) => names("getPlayersInCubic", width, height, depth),
@@ -159,8 +182,8 @@ export const PlayerDetector = Peripheral.kind(
           ? check("isPlayersInCubic", width, height, depth)
           : check("isPlayerInCubic", width, height, depth, username),
       clicks: Events.stream("playerClick").pipe(
-        Stream.flatMap(([, username, device_]) =>
-          Stream.fromIterable(typeof username === "string" && device_ === device.name ? [{ username }] : []),
+        Stream.flatMap(([, first, second, third]) =>
+          Stream.fromIterable(clickOf(device.name, first, second, third)),
         ),
       ),
       joins: playerJoins,
