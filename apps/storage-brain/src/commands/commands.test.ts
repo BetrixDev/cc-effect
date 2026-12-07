@@ -75,12 +75,14 @@ describe("parse", () => {
       token: "stone",
       field: "limit",
     });
+
     expect(command("!item clear stone")).toStrictEqual({
       _tag: "Unset",
       kind: "item",
       token: "stone",
       field: undefined,
     });
+
     expect(command("!item pause stone")).toStrictEqual({
       _tag: "Pause",
       kind: "item",
@@ -96,18 +98,21 @@ describe("parse", () => {
     });
 
     expect(command("!fluids info lava")).toStrictEqual({ _tag: "Info", kind: "fluid", token: "lava" });
+
     expect(command("!item craft torch 2st")).toStrictEqual({
       _tag: "Craft",
       kind: "item",
       token: "torch",
       amount: 128,
     });
+
     expect(command("!item dump dirt all")).toStrictEqual({
       _tag: "Dump",
       kind: "item",
       token: "dirt",
       amount: "all",
     });
+
     expect(command("!item find iron ingot")).toStrictEqual({
       _tag: "Find",
       kind: "item",
@@ -122,6 +127,7 @@ describe("parse", () => {
       token: "glass",
       amount: 1000,
     });
+
     expect(command("!find log")).toStrictEqual({ _tag: "Find", kind: "item", text: "log" });
     expect(command("!cancel torch")).toStrictEqual({ _tag: "Cancel", kind: "item", token: "torch" });
   });

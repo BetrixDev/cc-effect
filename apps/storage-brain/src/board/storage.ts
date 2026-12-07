@@ -43,6 +43,7 @@ export const storagePanel = (report: Report, view: StorageView, width: number, h
   const available = kinds.filter((kind) => snapshot?.lists[kind] !== undefined);
   const kind = available.includes(view.kind) ? view.kind : "item";
   const filter = report.shown.filter;
+
   const entries = arrange(snapshot?.lists[kind] ?? [], {
     key: view.sort,
     descending: view.descending,

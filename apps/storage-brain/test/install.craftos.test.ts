@@ -11,7 +11,17 @@ describe.skipIf(!(await hasJdk()))("the Storage Brain installer", () => {
   const served = new Map<string, string>();
 
   const server = createServer((request, response) => {
-    const body = served.get(request.url ?? "");
+    const url = request.url ?? "";
+
+    if (url.startsWith("/moved/")) {
+      response.writeHead(308, { Location: `${source}/${url.slice("/moved/".length)}` });
+
+      response.end("Redirecting...");
+
+      return;
+    }
+
+    const body = served.get(url);
 
     response.writeHead(body === undefined ? 404 : 200);
 
@@ -58,6 +68,25 @@ describe.skipIf(!(await hasJdk()))("the Storage Brain installer", () => {
     expect(run.output).toContain("Left /startup.lua alone");
     expect(run.output).toContain("Starting Storage Brain.");
     expect(run.monitor?.join("\n")).toContain("STORAGE BRAIN");
+  });
+
+  it("follows a redirect to where Storage Brain moved", async () => {
+    const run = await runOnCraftOS(installer, {
+      peripherals: "brain",
+      http: true,
+      files: { "brain/config": `{ source = "${source}/moved" }` },
+      tickMs: 5,
+      seconds: 30,
+      ready: "(y/n)",
+      until: "Cobblestone",
+      events: [
+        { at: 0, event: ["char", "n"] },
+        { at: 0, event: ["key", 257, false] },
+      ],
+    });
+
+    expect(run.ending, run.output).toBe("done");
+    expect(run.output).toContain("Installed /brain/brain.lua");
   });
 
   it("refuses a download that isn't a Lua program", async () => {

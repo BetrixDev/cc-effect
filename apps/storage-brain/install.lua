@@ -84,11 +84,19 @@ local function checkSetup()
 end
 
 local function download(url)
-  local response, reason = http.get(url, nil, true)
-  if not response then fail("Couldn't download " .. url .. ": " .. tostring(reason)) end
-  local body = response.readAll() or ""
-  response.close()
-  return body
+  for _ = 1, 5 do
+    local response, reason = http.get(url, nil, true)
+    if not response then fail("Couldn't download " .. url .. ": " .. tostring(reason)) end
+    local code = response.getResponseCode()
+    local headers = response.getResponseHeaders()
+    local body = response.readAll() or ""
+    response.close()
+    local location = headers.Location or headers.location
+    if code < 300 or code >= 400 or not location then return body end
+    if location:sub(1, 1) == "/" then location = url:match("^(%a+://[^/]+)") .. location end
+    url = location
+  end
+  fail("Too many redirects downloading Storage Brain.")
 end
 
 local function install(updating)

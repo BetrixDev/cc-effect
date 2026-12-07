@@ -7,18 +7,40 @@ import type { State } from "./state.ts";
 
 const installer = "/brain/install.lua";
 
+const absolute = (location: string, from: string) =>
+  location.startsWith("/")
+    ? `${from.slice(0, from.indexOf("/", from.indexOf("//") + 2))}${location}`
+    : location;
+
+const fetchText = (url: string, redirects: number): string => {
+  const [response, reason] = http.get(url);
+
+  if (response === undefined) {
+    error(reason ?? "no response", 0);
+  }
+
+  const code = response.getResponseCode();
+  const headers = response.getResponseHeaders();
+  const text = response.readAll() ?? "";
+
+  response.close();
+
+  const location = headers.get("Location") ?? headers.get("location");
+
+  if (code < 300 || code >= 400 || location === undefined) {
+    return text;
+  }
+
+  if (redirects >= 5) {
+    error("too many redirects", 0);
+  }
+
+  return fetchText(absolute(location, url), redirects + 1);
+};
+
 const download = (url: string) =>
   Raw.call(() => {
-    const [response, reason] = http.get(url);
-
-    if (response === undefined) {
-      error(reason ?? "no response", 0);
-    }
-
-    const text = response.readAll() ?? "";
-
-    response.close();
-
+    const text = fetchText(url, 0);
     const [file] = fs.open(installer, "w");
 
     file?.write(text);

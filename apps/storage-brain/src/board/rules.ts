@@ -105,6 +105,7 @@ export const rulesPanel = (report: Report, page: number, width: number, height: 
     report.rules.map((line) => ruleLines(line, width)),
     Math.max(1, height - 2),
   );
+
   const { index, lines = [] } = pageOf(pages, page);
 
   const body: ReadonlyArray<Line> =

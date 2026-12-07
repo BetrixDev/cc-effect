@@ -64,10 +64,12 @@ export const craftingPanel = (report: Report, page: number, width: number, heigh
         ];
 
   const jobsHeight = Math.max(2, height - 2 - recent.length);
+
   const pages = paginate(
     report.jobs.map((job) => jobLines(job, width)),
     jobsHeight,
   );
+
   const { index, lines = [] } = pageOf(pages, page);
 
   const jobs: ReadonlyArray<Line> =

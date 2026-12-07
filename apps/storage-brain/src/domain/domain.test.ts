@@ -68,11 +68,13 @@ describe("ids", () => {
 
   it("finds bare ids and names", () => {
     expect(resolve("silicon", known)).toStrictEqual({ _tag: "Found", id: "ae2:silicon", known: true });
+
     expect(resolve("iron_ingot", known)).toStrictEqual({
       _tag: "Found",
       id: "minecraft:iron_ingot",
       known: true,
     });
+
     expect(resolve("stone", known)).toStrictEqual({ _tag: "Found", id: "minecraft:stone", known: true });
   });
 
@@ -222,6 +224,7 @@ describe("rules", () => {
       "Ok",
       "Paused",
     ]);
+
     expect(conflict(10, 5)).toBe("the goal (10) is above the limit (5)");
     expect(conflict(5, 10)).toBeUndefined();
   });
