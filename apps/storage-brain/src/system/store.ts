@@ -105,12 +105,18 @@ const loadRules = load(
   new Map<string, Rule>(),
 );
 
+const uuidOf = (raw: Lua.LuaValue) =>
+  Option.filter(
+    Lua.at(raw)("uuid", Lua.string),
+    (uuid) => uuid.length === 36 && uuid.charAt(8) === "-" && uuid.charAt(23) === "-",
+  );
+
 const loadAdmins = load(
   paths.admins,
   (value): Admins => {
     const owner = Option.getOrUndefined(
       Lua.at(value)("owner", (raw) =>
-        Option.all({ uuid: Lua.at(raw)("uuid", Lua.string), name: Lua.at(raw)("name", Lua.string) }),
+        Option.all({ uuid: uuidOf(raw), name: Lua.at(raw)("name", Lua.string) }),
       ),
     );
 
@@ -118,7 +124,7 @@ const loadAdmins = load(
 
     for (const [, item] of Lua.indexed(Lua.at(value)("admins", Lua.record).pipe(Option.getOrUndefined))) {
       Option.map(
-        Option.all({ uuid: Lua.at(item)("uuid", Lua.string), name: Lua.at(item)("name", Lua.string) }),
+        Option.all({ uuid: uuidOf(item), name: Lua.at(item)("name", Lua.string) }),
         ({ uuid, name }) => admins.set(uuid, name),
       );
     }

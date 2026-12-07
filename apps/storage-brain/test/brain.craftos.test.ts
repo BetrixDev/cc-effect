@@ -15,6 +15,11 @@ const say = (at: number, player: "Steve" | "Alex", message: string) => ({
   event: ["chat", player, message, player === "Steve" ? steve : alex, false] as const,
 });
 
+const sayOnAp08 = (at: number, player: "Steve" | "Alex", message: string) => ({
+  at,
+  event: ["chat", player === "Steve" ? steve : alex, player, message, false, message] as const,
+});
+
 const chatLines = (output: string) =>
   output
     .split(/\r?\n/u)
@@ -126,6 +131,28 @@ describe.skipIf(!(await hasJdk()))("Storage Brain on a headless CC: Tweaked comp
     expect(chat).toContain("range: off");
   });
 
+  it("talks to Advanced Peripherals 0.8's chat box", async () => {
+    const run = await runOnCraftOS(code, {
+      peripherals: "brain-ap08",
+      files: owned,
+      tickMs: 5,
+      seconds: 30,
+      ready: "Cobblestone",
+      until: "Only the owner and admins",
+      events: [
+        sayOnAp08(300, "Steve", "!item set stone goal 5000"),
+        sayOnAp08(1400, "Alex", "!item set stone goal 1"),
+      ],
+    });
+
+    const chat = chatLines(run.output);
+
+    expect(run.ending, run.output).toBe("done");
+    expect(run.output).toContain("Steve: Stone goal 5,000");
+    expect(chat).toMatch(/sendFormattedMessage .*Stone: goal 5,000 \(now 3,104\)\..*\|Steve\|Brain/u);
+    expect(chat).toMatch(/sendFormattedMessage .*Only the owner and admins can do that\..*\|Alex\|Brain/u);
+  });
+
   it("asks for an owner, and reads saved rules, on an RS network", async () => {
     const run = await runOnCraftOS(code, {
       peripherals: "brain-rs",
@@ -133,6 +160,7 @@ describe.skipIf(!(await hasJdk()))("Storage Brain on a headless CC: Tweaked comp
       files: {
         "brain/rules": `{ { kind = "item", id = "minecraft:glass", goal = 100, limit = 7000 } }`,
         "brain/config": `{ textScale = 1 }`,
+        "brain/admins": `{ owner = { uuid = "!admin claim 482913", name = "8ebfb8be-0095-49ed-943e-64cc61220b40" } }`,
       },
       tickMs: 5,
       seconds: 40,

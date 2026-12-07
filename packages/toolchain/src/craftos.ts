@@ -132,7 +132,7 @@ const eventLine = ({ at, event: [name, ...params] }: ScheduledEvent) =>
  * bridge); `"automata"` attaches AP's turtle upgrades (a compass, weak, end and overpowered
  * husbandry automata cores, and a chunky upgrade); `"brain"` attaches what Storage Brain uses (a chat
  * box, a barrel to dump into, a player detector and a stateful storage network behind an ME bridge;
- * `"brain-rs"` an RS bridge instead). `monitorSize` is the monitor's size at text scale 1 (39x12 by
+ * `"brain-rs"` an RS bridge instead, `"brain-ap08"` Advanced Peripherals 0.8's chat box). `monitorSize` is the monitor's size at text scale 1 (39x12 by
  * default); `files` are written onto the computer (path to text) before it starts; `detach` removes the peripheral on a side at
  * that many ms of game time, counted like events.
  */
@@ -141,7 +141,15 @@ export const runOnCraftOS = async (
   options: {
     readonly events?: ReadonlyArray<ScheduledEvent> | undefined;
     readonly monitor?: boolean | undefined;
-    readonly peripherals?: boolean | "more" | "ap" | "automata" | "brain" | "brain-rs" | undefined;
+    readonly peripherals?:
+      | boolean
+      | "more"
+      | "ap"
+      | "automata"
+      | "brain"
+      | "brain-rs"
+      | "brain-ap08"
+      | undefined;
     readonly monitorSize?: readonly [width: number, height: number] | undefined;
     readonly files?: Readonly<Record<string, string>> | undefined;
     readonly detach?: ReadonlyArray<{ readonly side: string; readonly at: number }> | undefined;

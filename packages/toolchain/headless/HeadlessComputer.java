@@ -583,6 +583,47 @@ public final class HeadlessComputer {
     }
 
     /**
+     * Advanced Peripherals 0.8's Chat Box ({@code chat_box}): one {@code sendMessage},
+     * {@code sendFormattedMessage}, {@code sendToast} and {@code sendFormattedToast} each, with the
+     * player, prefix and brackets in an options table, and no {@code *ToPlayer} methods. Each send
+     * prints {@code [chat_box] <method> <message>|<player or *>|<prefix>} and starts a 1 s cooldown.
+     * An unknown player throws, as AP 0.8 does.
+     */
+    public static final class ChatBoxV8 extends Fake {
+        private static final Set<String> PLAYERS = Set.of("Steve", "Alex",
+            "00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002");
+        private long now;
+        private long readyAt;
+
+        @Override public String getType() { return "chat_box"; }
+        @Override synchronized void tick(long gameMs) { now = gameMs; }
+
+        private static String text(Map<?, ?> options, String key, String value) {
+            var utf8 = Boolean.TRUE.equals(options.get("utf8"));
+            return utf8 ? new String(value.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8) : value;
+        }
+
+        private synchronized MethodResult send(String method, String message, Map<?, ?> options) throws LuaException {
+            if (now < readyAt) return MethodResult.of(null, "chatMessage is on cooldown");
+            var player = options.get("player");
+            if (player != null && !PLAYERS.contains(String.valueOf(player))) {
+                throw new LuaException("Cannot invoke \"net.minecraft.server.level.ServerPlayer.level()\" because \"player\" is null");
+            }
+            readyAt = now + 1000;
+            var prefix = options.get("prefix");
+            say("[chat_box] " + method + " " + text(options, "message", message) + "|" + (player == null ? "*" : player) + "|"
+                + (prefix == null ? "" : prefix));
+            return MethodResult.of(true);
+        }
+
+        @LuaFunction(mainThread = true) public final MethodResult sendMessage(String message, Optional<Map<?, ?>> options) throws LuaException { return send("sendMessage", message, options.orElse(Map.of())); }
+        @LuaFunction(mainThread = true) public final MethodResult sendFormattedMessage(String json, Optional<Map<?, ?>> options) throws LuaException { return send("sendFormattedMessage", json, options.orElse(Map.of())); }
+        @LuaFunction(mainThread = true) public final MethodResult sendToast(Map<?, ?> options) throws LuaException { return send("sendToast", String.valueOf(options.get("message")), options); }
+        @LuaFunction(mainThread = true) public final MethodResult sendFormattedToast(Map<?, ?> options) throws LuaException { return send("sendFormattedToast", String.valueOf(options.get("message")), options); }
+        @LuaFunction(mainThread = true) public final synchronized long getOperationCooldown(String name) { return Math.max(0, readyAt - now); }
+    }
+
+    /**
      * Advanced Peripherals' Player Detector ({@code player_detector}): Steve (with details) and Alex
      * are online. Looking up anyone else throws a NullPointerException, as AP does.
      */
@@ -1519,6 +1560,8 @@ public final class HeadlessComputer {
                     ComputerSide.BACK, new EnvironmentDetector(), ComputerSide.BOTTOM, new GeoScanner(), ComputerSide.FRONT, new MeBridge());
                 case "brain", "brain-rs" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new Bin(),
                     ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(options.get("peripherals").equals("brain")));
+                case "brain-ap08" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBoxV8(), ComputerSide.RIGHT, new Bin(),
+                    ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(true));
                 case "automata" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Compass(), ComputerSide.RIGHT, new WeakAutomata(),
                     ComputerSide.BACK, new EndAutomata(), ComputerSide.BOTTOM, new HusbandryAutomata(), ComputerSide.FRONT, new Chunky());
                 default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),

@@ -76,27 +76,64 @@ const decoration = (options: SendOptions | undefined) => [
   options?.bracketColor ?? "",
 ];
 
-const chatMessage = (params: ReadonlyArray<unknown>): ReadonlyArray<ChatMessage> => {
-  const [username, message, uuid, hidden, utf8] = params;
+const isUuid = (value: string) => value.length === 36 && value.charAt(8) === "-" && value.charAt(23) === "-";
 
-  return typeof username === "string" && typeof message === "string"
+const message = (username: unknown, text: unknown, uuid: unknown, hidden: unknown, utf8: unknown) =>
+  typeof username === "string" && typeof text === "string"
     ? [
         {
           username,
           uuid: typeof uuid === "string" ? uuid : "",
-          message: typeof utf8 === "string" ? utf8 : message,
+          message: typeof utf8 === "string" ? utf8 : text,
           hidden: hidden === true,
         },
       ]
     : [];
+
+const chatMessage = (params: ReadonlyArray<unknown>): ReadonlyArray<ChatMessage> => {
+  const [first, second, third, hidden, utf8] = params;
+
+  return typeof first !== "string" || isUuid(first)
+    ? message(second, third, first, hidden, utf8)
+    : message(first, second, third, hidden, utf8);
 };
+
+const optionsFor = (options: SendOptions | undefined, player: string | undefined) => ({
+  player,
+  prefix: options?.prefix === undefined ? undefined : prefixOf(options.prefix),
+  brackets: options?.brackets,
+  bracketsColor: options?.bracketColor,
+  range: options?.range,
+  utf8: true,
+});
+
+const modernChatBox = (device: Peripheral.Device): ChatBox => ({
+  name: device.name,
+  say: (message, options) =>
+    isPlain(message)
+      ? confirm(device, "sendMessage", message, optionsFor(options, undefined))
+      : confirm(device, "sendFormattedMessage", json(message), optionsFor(options, undefined)),
+  tell: (player: string, message: Message, options?: SendOptions) =>
+    isPlain(message)
+      ? confirm(device, "sendMessage", message, optionsFor(options, player))
+      : confirm(device, "sendFormattedMessage", json(message), optionsFor(options, player)),
+  toast: (player, { title, message }, options) =>
+    isPlain(title) && isPlain(message)
+      ? confirm(device, "sendToast", { ...optionsFor(options, player), title, message })
+      : confirm(device, "sendFormattedToast", {
+          ...optionsFor(options, player),
+          title: json(isPlain(title) ? { text: title } : title),
+          message: json(isPlain(message) ? { text: message } : message),
+        }),
+  messages: chatMessages,
+});
 
 /** Chat messages from players, for every Chat Box attached (`ChatBox.messages` is the same). */
 export const chatMessages: Stream.Stream<ChatMessage> = Events.stream("chat").pipe(
   Stream.flatMap(([, ...params]) => Stream.fromIterable(chatMessage(params))),
 );
 
-export const ChatBox = Peripheral.kind(["chat_box", "chatBox"], (device): ChatBox => ({
+const legacyChatBox = (device: Peripheral.Device): ChatBox => ({
   name: device.name,
   say: (message, options) =>
     isPlain(message)
@@ -137,4 +174,14 @@ export const ChatBox = Peripheral.kind(["chat_box", "chatBox"], (device): ChatBo
           ),
         ),
   messages: chatMessages,
-}));
+});
+
+/**
+ * Advanced Peripherals 0.8 dropped the `*ToPlayer` methods (the player is an option) and reordered
+ * the `chat` event; a Chat Box without `sendMessageToPlayer` is one of those.
+ */
+export const ChatBox = Peripheral.kind(["chat_box", "chatBox"], (device): ChatBox =>
+  (peripheral.getMethods(device.name) ?? []).includes("sendMessageToPlayer")
+    ? legacyChatBox(device)
+    : modernChatBox(device),
+);
