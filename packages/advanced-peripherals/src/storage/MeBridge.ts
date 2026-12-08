@@ -25,6 +25,7 @@ export interface MeCell {
   readonly usedBytes: number;
   readonly bytesPerType: number;
   readonly totalTypes: number;
+  /** AE2's default, `IGNORE_ALL`, for a cell AP 0.8 gives none for. */
   readonly fuzzyMode: string;
   readonly raw: Lua.LuaRecord;
 }
@@ -75,11 +76,11 @@ const cell: Lua.Decoder<MeCell> = (value) =>
     return Option.map(
       Option.all({
         type: get("type", Lua.string),
-        bytes: get("bytes", Lua.number),
+        bytes: Option.orElse(get("bytes", Lua.number), () => get("maxBytes", Lua.number)),
         usedBytes: get("usedBytes", Lua.number),
         bytesPerType: get("bytesPerType", Lua.number),
-        totalTypes: get("totalTypes", Lua.number),
-        fuzzyMode: get("fuzzyMode", Lua.string),
+        totalTypes: Option.orElse(get("totalTypes", Lua.number), () => get("maxTypes", Lua.number)),
+        fuzzyMode: Option.orElse(get("fuzzyMode", Lua.string), () => Option.some("IGNORE_ALL")),
         item: get("item", Lua.field("name", Lua.string)),
       }),
       (fields) => ({ ...fields, raw }),

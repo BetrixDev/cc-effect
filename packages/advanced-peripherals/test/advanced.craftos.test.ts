@@ -5,6 +5,12 @@ import { hasJdk, runOnCraftOS } from "@cc-effect/toolchain/craftos";
 
 const fixture = join(import.meta.dirname, "..", "fixtures", "advanced.ts");
 
+const ap08Fixture = join(import.meta.dirname, "..", "fixtures", "ap08.ts");
+
+const steve = "00000000-0000-0000-0000-000000000001";
+
+const alex = "00000000-0000-0000-0000-000000000002";
+
 const traceOf = (run: { readonly output: string }) => {
   const trace = run.output.split(/\r?\n/u);
 
@@ -17,8 +23,12 @@ describe.skipIf(!(await hasJdk()))(
   () => {
     let code = "";
 
+    let ap08 = "";
+
     beforeAll(() => {
       code = build({ entry: fixture }).code;
+
+      ap08 = build({ entry: ap08Fixture }).code;
     });
 
     it("drives AP's peripherals through typed handles", async () => {
@@ -144,6 +154,49 @@ describe.skipIf(!(await hasJdk()))(
       traced("me.craftingJob(1)").toBe("ok #1");
 
       traced("me.craftingJob(99)").toBe("ok none");
+    });
+
+    it("drives Advanced Peripherals 0.8's Player Detector and ME Bridge", async () => {
+      const run = await runOnCraftOS(ap08, {
+        peripherals: "brain-ap08",
+        tickMs: 5,
+        seconds: 30,
+        ready: "ap08 ready",
+        until: "ap08 done",
+        events: [
+          { at: 50, event: ["playerClick", "elsewhere", alex, "Alex"] },
+          { at: 50, event: ["playerClick", "back", steve, "Steve"] },
+          { at: 50, event: ["playerJoin", alex, "Alex", "minecraft:overworld"] },
+        ],
+      });
+
+      const traced = traceOf(run);
+
+      expect(run.ending, run.output).toBe("done");
+
+      traced("player(Steve)").toBe("ok 10.6,-3.2 Steve 18/20");
+
+      traced("player(Alex)").toBe("ok 11 details=false");
+
+      traced("player(Ghost)").toBe("ok none");
+
+      traced("items.get(iron)").toBe("ok 890 tags=c:ingots,c:ingots/iron fingerprint=true");
+
+      traced("items.get(bedrock)").toBe("ok none");
+
+      traced("items.storage").toBe("ok 2000000");
+
+      traced("items.export(right)").toBe("ok 16");
+
+      traced("items.export(nowhere)").toBe("error ApError INVENTORY_NOT_FOUND");
+
+      traced("craft torch").toBe("ok #1");
+
+      traced("craftingTasks").toBe("ok none,1");
+
+      traced("click").toBe("ok Steve");
+
+      traced("join").toBe(`ok Alex ${alex} minecraft:overworld`);
     });
   },
 );

@@ -61,12 +61,15 @@ export const pattern: Lua.Decoder<Pattern> = (value) =>
 
 const nonNegative = (n: number) => n >= 0;
 
-/** A crafting task; AP gives `-1` for a missing job id or crafted count. */
+/** A crafting task; AP gives `-1` for a missing job id or crafted count, and 0.8 `bridgeId`. */
 export const craftingTask: Lua.Decoder<CraftingTask> = (value) =>
   Option.flatMap(Lua.record(value), (raw) =>
     Option.map(opt(raw, "quantity", Lua.number), (quantity) => ({
       id: opt(raw, "id", Lua.string),
-      jobId: Option.filter(opt(raw, "bridge_id", Lua.number), nonNegative),
+      jobId: Option.filter(
+        Option.orElse(opt(raw, "bridge_id", Lua.number), () => opt(raw, "bridgeId", Lua.number)),
+        nonNegative,
+      ),
       resource: opt(raw, "resource", stack),
       quantity,
       crafted: Option.filter(opt(raw, "crafted", Lua.number), nonNegative),

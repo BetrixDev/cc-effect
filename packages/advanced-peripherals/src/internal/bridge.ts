@@ -16,6 +16,7 @@ import type { ApFailure } from "./call.ts";
 import { craftingJob, luaCraftJob } from "./craftJob.ts";
 import { chemicalStack, fluidStack, itemStack } from "./decode.ts";
 import { filter, nameOf } from "./encode.ts";
+import { hasMethod } from "./versions.ts";
 
 const names = { item: "Item", fluid: "Fluid", chemical: "Chemical" } as const;
 
@@ -36,15 +37,28 @@ const patternTable = (input: PatternFilter) => ({
   output: input.output === undefined ? undefined : resourceFilter(input.output),
 });
 
-/** Builds the calls every bridge shares, and those for each resource type. */
+/**
+ * Builds the calls every bridge shares, and those for each resource type. Advanced Peripherals 0.8
+ * renamed `getTotal*Storage` to `getMax*Storage` and takes the inventory before the filter when
+ * moving resources.
+ */
 export const bridgeOf = (device: Peripheral.Device, prefix: "ae" | "rs") => {
   const number = (method: string) => attempt(device, Lua.number, method);
+
+  const modern = hasMethod(device, "getMaxItemStorage");
+
+  const total = modern ? "Max" : "Total";
+
+  const move = (method: string, input: ReturnType<typeof filter>, inventory: string) =>
+    modern
+      ? attempt(device, Lua.number, method, inventory, input)
+      : attempt(device, Lua.number, method, input, inventory);
 
   const usage = (resource: string, external: boolean): Effect.Effect<StorageUsage, ApFailure> => {
     const infix = external ? "External" : "";
 
     return Effect.all({
-      total: number(`getTotal${infix}${resource}Storage`),
+      total: number(`get${total}${infix}${resource}Storage`),
       used: number(`getUsed${infix}${resource}Storage`),
       available: number(`getAvailable${infix}${resource}Storage`),
     });
@@ -68,8 +82,8 @@ export const bridgeOf = (device: Peripheral.Device, prefix: "ae" | "rs") => {
       list: (input) => attempt(device, Lua.array(decode), `get${name}s`, ...optionalFilter(input)),
       craftable: (input) =>
         attempt(device, Lua.array(decode), `getCraftable${name}s`, ...optionalFilter(input)),
-      import: (input, from) => attempt(device, Lua.number, `import${name}`, filter(input), nameOf(from)),
-      export: (input, to) => attempt(device, Lua.number, `export${name}`, filter(input), nameOf(to)),
+      import: (input, from) => move(`import${name}`, filter(input), nameOf(from)),
+      export: (input, to) => move(`export${name}`, filter(input), nameOf(to)),
       craft: (input, options) => craftJob(`craft${name}`, filter(input), ...craftArgs(options)),
       storage: usage(name, false),
       externalStorage: usage(name, true),

@@ -626,11 +626,12 @@ public final class HeadlessComputer {
     /**
      * Advanced Peripherals' Player Detector ({@code player_detector}): Steve (with details) and Alex
      * are online. Looking up anyone else throws a NullPointerException, as AP does.
+     * {@link PlayerDetector} is AP 0.7's, {@link PlayerDetectorV8} 0.8's.
      */
-    public static final class PlayerDetector extends Fake {
+    public abstract static class DetectorBase extends Fake {
         @Override public String getType() { return "player_detector"; }
 
-        private static void known(String name) {
+        static void known(String name) {
             if (!name.equals("Steve") && !name.equals("Alex")) {
                 throw new NullPointerException("Cannot invoke \"net.minecraft.server.level.ServerPlayer.level()\" because \"player\" is null");
             }
@@ -642,15 +643,11 @@ public final class HeadlessComputer {
         @LuaFunction(mainThread = true) public final boolean isPlayersInRange(int range) { return range >= 5; }
         @LuaFunction(mainThread = true) public final boolean isPlayerInRange(int range, String username) { known(username); return username.equals("Steve"); }
 
-        @LuaFunction(value = { "getPlayerPos", "getPlayer" }, mainThread = true)
-        public final Map<String, Object> getPlayerPos(IArguments args) throws LuaException {
-            var name = args.getString(0);
-            known(name);
-            var unit = Math.pow(10, Math.min(args.optInt(1, 0), 4));
+        static Map<String, Object> info(String name, double x, double z) {
             var info = new HashMap<String, Object>();
-            info.put("x", Math.floor(10.567 * unit) / unit);
+            info.put("x", x);
             info.put("y", 64.0);
-            info.put("z", Math.floor(-3.25 * unit) / unit);
+            info.put("z", z);
             if (name.equals("Steve")) {
                 info.put("uuid", "00000000-0000-0000-0000-000000000001");
                 info.put("name", "Steve");
@@ -665,6 +662,29 @@ public final class HeadlessComputer {
                 info.put("respawnAngle", 0.0);
             }
             return info;
+        }
+    }
+
+    /** AP 0.7's Player Detector: {@code getPlayerPos} (also {@code getPlayer}) rounds to the decimals asked for. */
+    public static final class PlayerDetector extends DetectorBase {
+        @LuaFunction(value = { "getPlayerPos", "getPlayer" }, mainThread = true)
+        public final Map<String, Object> getPlayerPos(IArguments args) throws LuaException {
+            var name = args.getString(0);
+            known(name);
+            var unit = Math.pow(10, Math.min(args.optInt(1, 0), 4));
+            return info(name, Math.floor(10.567 * unit) / unit, Math.floor(-3.25 * unit) / unit);
+        }
+    }
+
+    /**
+     * AP 0.8's Player Detector: only {@code getPlayer}, with the exact position, and {@code nil} for a
+     * player who isn't online.
+     */
+    public static final class PlayerDetectorV8 extends DetectorBase {
+        @LuaFunction(mainThread = true)
+        public final Map<String, Object> getPlayer(String name, Optional<Boolean> detailed) {
+            if (!name.equals("Steve") && !name.equals("Alex")) return null;
+            return info(name, 10.567, -3.25);
         }
     }
 
@@ -1177,7 +1197,7 @@ public final class HeadlessComputer {
      * inputs fails with {@code MISSING_ITEMS} after its calculation.
      */
     public static final class NetJob {
-        final Network network;
+        final StorageNet network;
         final long id;
         final String uuid;
         final String item;
@@ -1192,7 +1212,7 @@ public final class HeadlessComputer {
         boolean canceled;
         String message;
 
-        NetJob(Network network, long id, String item, long amount, boolean missing, boolean external, long startedAt, IComputerAccess computer) {
+        NetJob(StorageNet network, long id, String item, long amount, boolean missing, boolean external, long startedAt, IComputerAccess computer) {
             this.network = network;
             this.id = id;
             this.uuid = "00000000-0000-0000-0000-" + String.format("%012d", id);
@@ -1236,7 +1256,7 @@ public final class HeadlessComputer {
         Map<String, Object> task(long now) {
             var task = new HashMap<String, Object>();
             task.put("id", uuid);
-            task.put("bridge_id", external ? -1 : id);
+            task.put(network.v8 ? "bridgeId" : "bridge_id", external ? -1 : id);
             task.put("quantity", amount);
             task.put("crafted", crafted(now));
             task.put("completion", (double) crafted(now) / amount);
@@ -1267,10 +1287,12 @@ public final class HeadlessComputer {
      * an RS Bridge ({@code rs_bridge}), for Storage Brain: a few dozen items, water and lava (and,
      * on RS, hydrogen), patterns for stone, glass, torches, iron ingots and a processor that is short
      * of quartz, and a piston job someone else started. Crafts add to storage when they finish;
-     * exports go to a {@link Bin} by peripheral name.
+     * exports go to a {@link Bin} by peripheral name. {@link Network} has Advanced Peripherals 0.7's
+     * method names and arguments, {@link NetworkV8} 0.8's.
      */
-    public static final class Network extends Fake {
+    public abstract static class StorageNet extends Fake {
         final boolean me;
+        final boolean v8;
         long now;
         private long nextId = 1;
         private final Map<String, Long> items = new LinkedHashMap<>();
@@ -1279,8 +1301,9 @@ public final class HeadlessComputer {
         private final Set<String> craftable = Set.of("minecraft:stone", "minecraft:glass", "minecraft:torch", "minecraft:iron_ingot", "ae2:logic_processor", "minecraft:piston");
         private final List<NetJob> jobs = new CopyOnWriteArrayList<>();
 
-        Network(boolean me) {
+        StorageNet(boolean me, boolean v8) {
             this.me = me;
+            this.v8 = v8;
             String[][] start = {
                 { "minecraft:cobblestone", "1204332" }, { "minecraft:dirt", "14000" }, { "minecraft:glass", "6200" },
                 { "minecraft:stone", "3104" }, { "minecraft:iron_ingot", "890" }, { "minecraft:torch", "800" },
@@ -1302,8 +1325,6 @@ public final class HeadlessComputer {
             jobs.get(0).stage = 2;
         }
 
-        @Override public String getType() { return me ? "me_bridge" : "rs_bridge"; }
-
         @Override
         synchronized void tick(long gameMs) {
             now = gameMs;
@@ -1319,14 +1340,19 @@ public final class HeadlessComputer {
             return String.join(" ", words);
         }
 
+        private Object tags(String name) {
+            if (!name.equals("minecraft:iron_ingot")) return List.of();
+            return v8 ? Map.of("c:ingots/iron", true, "c:ingots", true) : List.of("c:ingots/iron", "c:ingots");
+        }
+
         Map<String, Object> stack(String name, long count) {
             var stack = new HashMap<String, Object>();
             stack.put("name", name);
             stack.put("count", count);
             stack.put("displayName", display(name));
             stack.put("maxStackSize", 64);
-            stack.put("tags", List.of());
-            stack.put("fingerprint", Integer.toHexString(name.hashCode()));
+            stack.put("tags", tags(name));
+            stack.put(v8 ? "nbt" : "fingerprint", Integer.toHexString(name.hashCode()));
             stack.put("components", Map.of());
             stack.put("isCraftable", craftable.contains(name));
             return stack;
@@ -1337,8 +1363,8 @@ public final class HeadlessComputer {
             stack.put("name", name);
             stack.put("count", count);
             stack.put("displayName", display(name));
-            stack.put("tags", List.of());
-            stack.put("fingerprint", Integer.toHexString(name.hashCode()));
+            stack.put("tags", tags(name));
+            stack.put(v8 ? "nbt" : "fingerprint", Integer.toHexString(name.hashCode()));
             stack.put("components", Map.of());
             stack.put("isCraftable", false);
             return stack;
@@ -1368,7 +1394,8 @@ public final class HeadlessComputer {
         public final synchronized MethodResult getItem(IArguments args) throws LuaException {
             var name = nameOf(args.getTable(0));
             var count = items.getOrDefault(name, 0L);
-            return count > 0 ? MethodResult.of(stack(name, count)) : MethodResult.of(null, "NOT_FOUND");
+            if (count > 0) return MethodResult.of(stack(name, count));
+            return v8 ? MethodResult.of((Object) null) : MethodResult.of(null, "NOT_FOUND");
         }
 
         @LuaFunction(mainThread = true)
@@ -1445,11 +1472,9 @@ public final class HeadlessComputer {
             return MethodResult.of(list);
         }
 
-        @LuaFunction(mainThread = true)
-        public final synchronized MethodResult exportItem(IComputerAccess computer, IArguments args) throws LuaException {
-            var filter = args.getTable(0);
+        synchronized MethodResult exportItemTo(IComputerAccess computer, Map<?, ?> filter, String to) {
             var name = nameOf(filter);
-            var target = computer.getAvailablePeripheral(args.getString(1));
+            var target = computer.getAvailablePeripheral(to);
             if (!(target instanceof Bin bin)) return MethodResult.of(0, "INVENTORY_NOT_FOUND");
             var stored = items.getOrDefault(name, 0L);
             if (stored == 0) return MethodResult.of(0, "ITEM_NOT_FOUND");
@@ -1458,10 +1483,8 @@ public final class HeadlessComputer {
             return MethodResult.of(moved);
         }
 
-        @LuaFunction(mainThread = true)
-        public final synchronized MethodResult exportFluid(IComputerAccess computer, IArguments args) throws LuaException {
-            var target = computer.getAvailablePeripheral(args.getString(1));
-            return target instanceof Bin ? MethodResult.of(0) : MethodResult.of(0, "INVENTORY_NOT_FOUND");
+        MethodResult exportFluidTo(IComputerAccess computer, String to) {
+            return computer.getAvailablePeripheral(to) instanceof Bin ? MethodResult.of(0) : MethodResult.of(0, "INVENTORY_NOT_FOUND");
         }
 
         @LuaFunction(mainThread = true) public final MethodResult getStoredEnergy() { return MethodResult.of(me ? 1600.0 : 840000.0); }
@@ -1469,15 +1492,14 @@ public final class HeadlessComputer {
         @LuaFunction(mainThread = true) public final MethodResult getEnergyUsage() { return MethodResult.of(me ? 42.5 : 310.0); }
         @LuaFunction(mainThread = true) public final MethodResult getAverageEnergyInput() { return MethodResult.of(me ? 60.0 : 0.0); }
 
+        MethodResult chemicalCapacity() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(64_000L); }
+
         private synchronized long used(Map<String, Long> stored) { return stored.values().stream().mapToLong(Long::longValue).sum(); }
 
-        @LuaFunction(mainThread = true) public final MethodResult getTotalItemStorage() { return MethodResult.of(2_000_000L); }
         @LuaFunction(mainThread = true) public final MethodResult getUsedItemStorage() { return MethodResult.of(used(items)); }
         @LuaFunction(mainThread = true) public final MethodResult getAvailableItemStorage() { return MethodResult.of(2_000_000L - used(items)); }
-        @LuaFunction(mainThread = true) public final MethodResult getTotalFluidStorage() { return MethodResult.of(256_000L); }
         @LuaFunction(mainThread = true) public final MethodResult getUsedFluidStorage() { return MethodResult.of(used(fluids)); }
         @LuaFunction(mainThread = true) public final MethodResult getAvailableFluidStorage() { return MethodResult.of(256_000L - used(fluids)); }
-        @LuaFunction(mainThread = true) public final MethodResult getTotalChemicalStorage() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(64_000L); }
         @LuaFunction(mainThread = true) public final MethodResult getUsedChemicalStorage() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(used(chemicals)); }
         @LuaFunction(mainThread = true) public final MethodResult getAvailableChemicalStorage() { return me ? MethodResult.of(null, "ADDON_NOT_LOADED_APP_MEKANISTICS") : MethodResult.of(64_000L - used(chemicals)); }
 
@@ -1488,6 +1510,52 @@ public final class HeadlessComputer {
             var cpus = new ArrayList<Object>();
             for (var i = 0; i < 4; i++) cpus.add(Map.of("name", "CPU " + (i + 1), "storage", 65536, "coProcessors", 2, "isBusy", i < busy, "selectionMode", "ANY"));
             return MethodResult.of(cpus);
+        }
+    }
+
+    /** {@link StorageNet} with Advanced Peripherals 0.7's methods: {@code getTotal*Storage}, filter before inventory. */
+    public static final class Network extends StorageNet {
+        Network(boolean me) { super(me, false); }
+
+        @Override public String getType() { return me ? "me_bridge" : "rs_bridge"; }
+
+        @LuaFunction(mainThread = true) public final MethodResult getTotalItemStorage() { return MethodResult.of(2_000_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getTotalFluidStorage() { return MethodResult.of(256_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getTotalChemicalStorage() { return chemicalCapacity(); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult exportItem(IComputerAccess computer, IArguments args) throws LuaException {
+            return exportItemTo(computer, args.getTable(0), args.getString(1));
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult exportFluid(IComputerAccess computer, IArguments args) throws LuaException {
+            return exportFluidTo(computer, args.getString(1));
+        }
+    }
+
+    /**
+     * {@link StorageNet} behind an ME Bridge with Advanced Peripherals 0.8's methods: {@code getMax*Storage},
+     * inventory before filter, tags as a table of {@code true}, {@code nbt} for the fingerprint and
+     * {@code bridgeId} on tasks.
+     */
+    public static final class NetworkV8 extends StorageNet {
+        NetworkV8() { super(true, true); }
+
+        @Override public String getType() { return "me_bridge"; }
+
+        @LuaFunction(mainThread = true) public final MethodResult getMaxItemStorage() { return MethodResult.of(2_000_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getMaxFluidStorage() { return MethodResult.of(256_000L); }
+        @LuaFunction(mainThread = true) public final MethodResult getMaxChemicalStorage() { return chemicalCapacity(); }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult exportItem(IComputerAccess computer, String toName, Optional<Map<?, ?>> filter) {
+            return exportItemTo(computer, filter.orElse(Map.of()), toName);
+        }
+
+        @LuaFunction(mainThread = true)
+        public final MethodResult exportFluid(IComputerAccess computer, String toName, Optional<Map<?, ?>> filter) {
+            return exportFluidTo(computer, toName);
         }
     }
 
@@ -1561,7 +1629,7 @@ public final class HeadlessComputer {
                 case "brain", "brain-rs" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new Bin(),
                     ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(options.get("peripherals").equals("brain")));
                 case "brain-ap08" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBoxV8(), ComputerSide.RIGHT, new Bin(),
-                    ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(true));
+                    ComputerSide.BACK, new PlayerDetectorV8(), ComputerSide.FRONT, new NetworkV8());
                 case "automata" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Compass(), ComputerSide.RIGHT, new WeakAutomata(),
                     ComputerSide.BACK, new EndAutomata(), ComputerSide.BOTTOM, new HusbandryAutomata(), ComputerSide.FRONT, new Chunky());
                 default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),

@@ -131,26 +131,32 @@ describe.skipIf(!(await hasJdk()))("Storage Brain on a headless CC: Tweaked comp
     expect(chat).toContain("range: off");
   });
 
-  it("talks to Advanced Peripherals 0.8's chat box", async () => {
+  it("keeps stock on Advanced Peripherals 0.8", async () => {
     const run = await runOnCraftOS(code, {
       peripherals: "brain-ap08",
-      files: owned,
+      monitorSize: [82, 40],
+      files: { ...owned, "brain/config": "{ interval = 1 }" },
       tickMs: 5,
       seconds: 30,
       ready: "Cobblestone",
-      until: "Only the owner and admins",
+      until: "crafted Stone",
       events: [
-        sayOnAp08(300, "Steve", "!item set stone goal 5000"),
-        sayOnAp08(1400, "Alex", "!item set stone goal 1"),
+        sayOnAp08(300, "Alex", "!item set stone goal 1"),
+        sayOnAp08(1400, "Steve", "!item set dirt limit 10k"),
+        sayOnAp08(2500, "Steve", "!item set stone goal 5000"),
       ],
     });
 
     const chat = chatLines(run.output);
+    const monitor = screen(run.monitor);
 
     expect(run.ending, run.output).toBe("done");
-    expect(run.output).toContain("Steve: Stone goal 5,000");
-    expect(chat).toMatch(/sendFormattedMessage .*Stone: goal 5,000 \(now 3,104\)\..*\|Steve\|Brain/u);
     expect(chat).toMatch(/sendFormattedMessage .*Only the owner and admins can do that\..*\|Alex\|Brain/u);
+    expect(chat).toMatch(/sendFormattedMessage .*Stone: goal 5,000 \(now 3,104\)\..*\|Steve\|Brain/u);
+    expect(run.output).toContain("crafting Stone x1,896 for its goal");
+    expect(run.output).toContain("crafted Stone x1,896");
+    expect(run.output).toContain("dumped Dirt x1,728");
+    expect(monitor).toMatch(/Items .+ 6\d%/u);
   });
 
   it("asks for an owner, and reads saved rules, on an RS network", async () => {

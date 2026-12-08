@@ -12,7 +12,9 @@ export interface FilterTable {
   readonly type?: ResourceType | undefined;
   readonly name?: string | undefined;
   readonly fingerprint?: string | undefined;
+  readonly nbtHash?: string | undefined;
   readonly count?: number | undefined;
+  readonly amount?: number | undefined;
   readonly components?: Components | undefined;
   readonly fromSlot?: number | undefined;
   readonly toSlot?: number | undefined;
@@ -25,7 +27,8 @@ const nameOfMatch = (input: Exclude<AnyFilter, string>) =>
 
 /**
  * A filter as AP's table: tags get their `#`. Fields left `undefined` are `nil`, so absent, in the
- * Lua table.
+ * Lua table. AP 0.8 reads a fingerprint from `nbtHash` and a fluid's or chemical's count from
+ * `amount`, so both names are sent: each version ignores the other's.
  */
 export const filter = (input: AnyFilter, type?: ResourceType): FilterTable =>
   typeof input === "string"
@@ -34,7 +37,9 @@ export const filter = (input: AnyFilter, type?: ResourceType): FilterTable =>
         type,
         name: nameOfMatch(input),
         fingerprint: input.fingerprint,
+        nbtHash: input.fingerprint,
         count: input.count,
+        amount: input.count,
         components: "components" in input ? input.components : undefined,
         fromSlot: "fromSlot" in input ? input.fromSlot : undefined,
         toSlot: "toSlot" in input ? input.toSlot : undefined,

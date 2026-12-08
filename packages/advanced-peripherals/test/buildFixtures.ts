@@ -12,6 +12,8 @@ export default async function buildFixtures() {
 
     build({ entry: join(import.meta.dirname, "..", "fixtures", "automata.ts") });
 
+    build({ entry: join(import.meta.dirname, "..", "fixtures", "ap08.ts") });
+
     await prepareCraftOS();
   }
 }

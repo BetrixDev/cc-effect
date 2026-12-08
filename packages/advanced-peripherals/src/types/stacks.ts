@@ -9,7 +9,7 @@ interface StackBase {
   readonly displayName: string;
   /** Tags, as `<registry>/<tag>`: `minecraft:item/c:ingots/iron`. */
   readonly tags: ReadonlyArray<string>;
-  /** AP's hash of the stack, for an exact `{ fingerprint }` filter. */
+  /** AP's hash of the stack (since 0.8, of its components), for an exact `{ fingerprint }` filter. */
   readonly fingerprint: Option.Option<string>;
   /** Whether a storage system has a pattern for it (only from ME and RS Bridges). */
   readonly isCraftable: Option.Option<boolean>;
