@@ -1,9 +1,11 @@
 import { animate, stagger } from "animejs";
 import * as THREE from "three";
+import { Environment } from "./environment/environment";
 import { boxMaterials, screenMaterial } from "./materials";
 import { MeNetwork } from "./me";
 import { chestKit } from "./models";
 import { finished } from "./runners";
+import { FOG, HAZE } from "./environment/sky";
 import { Dashboard, Terminal } from "./screens";
 import type { DashState } from "./screens";
 import { COMPUTERS, FOV, isStacked, shotFor, stationPoint } from "./stations";
@@ -43,8 +45,9 @@ export class World {
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 80);
-  private readonly sun = new THREE.DirectionalLight(0xff_ff_ff, 2.4);
+  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400);
+  private readonly sun = new THREE.DirectionalLight(0xff_d9_b8, 2.1);
+  private readonly env = new Environment();
   private readonly cam: Shot = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
   private readonly screens = new Map<ComputerId, THREE.MeshBasicMaterial>();
   private readonly lids: Array<THREE.Object3D> = [];
@@ -72,17 +75,19 @@ export class World {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.renderer.toneMapping = THREE.NeutralToneMapping;
 
-    this.scene.fog = new THREE.Fog(0x0b_0c_0f, 12, 30);
+    this.scene.fog = new THREE.Fog(HAZE, FOG.near, FOG.far);
 
     this.disposables.push(this.boxGeo);
 
     this.addLights();
 
-    this.addFloor();
+    this.disposables.push(this.env);
+
+    this.scene.add(this.env.group);
 
     this.addComputers();
 
@@ -98,7 +103,13 @@ export class World {
   }
 
   private addLights() {
-    this.scene.add(new THREE.HemisphereLight(0xdf_e6_ff, 0x1a_1a_14, 1.1));
+    this.scene.add(new THREE.HemisphereLight(0xb4_c2_f0, 0x2a_22_1e, 1.05));
+
+    const rim = new THREE.DirectionalLight(0x7d_95_ff, 0.7);
+
+    rim.position.set(6, 4, -9);
+
+    this.scene.add(rim);
 
     this.sun.castShadow = true;
 
@@ -117,28 +128,6 @@ export class World {
     sc.far = 40;
 
     this.scene.add(this.sun, this.sun.target);
-  }
-
-  private addFloor() {
-    const floorMat = new THREE.ShadowMaterial({ opacity: 0.5 });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), floorMat);
-
-    floor.rotation.x = -Math.PI / 2;
-
-    floor.position.set(28, -0.5, -14);
-
-    floor.receiveShadow = true;
-
-    const grid = new THREE.GridHelper(200, 200, 0x2a_2e_36, 0x2a_2e_36);
-
-    grid.material.transparent = true;
-    grid.material.opacity = 0.55;
-
-    grid.position.set(28.5, -0.499, -13.5);
-
-    this.scene.add(floor, grid);
-
-    this.disposables.push(floor.geometry, floorMat, grid);
   }
 
   private block(materials: Array<THREE.Material>, at: THREE.Vector3) {
@@ -236,7 +225,7 @@ export class World {
       place(stationPoint("peripherals", v(0, 1, 0))),
     );
 
-    place(stationPoint("rpc", v(4, 0, 0)));
+    place(stationPoint("rpc", v(6, 0, 0)));
   }
 
   private addAntennas() {
@@ -271,14 +260,25 @@ export class World {
     }
   }
 
-  /** Resize the renderer to the stage, re-framing the current station. */
-  setSize(width: number, height: number) {
-    this.aspect = width / height;
-    this.stacked = isStacked(width, height);
+  /**
+   * Resize the renderer to the canvas, framing the current station within the stage: the part of
+   * the canvas, offset by `stage.x` and `stage.y`, that the code panel and scene are laid out in.
+   * The rest of the canvas shows more of the world around it.
+   */
+  setSize(
+    canvas: { width: number; height: number },
+    stage: { x: number; y: number; width: number; height: number },
+  ) {
+    this.aspect = stage.width / stage.height;
+    this.stacked = isStacked(stage.width, stage.height);
 
-    this.renderer.setSize(width, height, false);
+    this.renderer.setSize(canvas.width, canvas.height, false);
+
+    this.env.setViewport(stage.height * this.renderer.getPixelRatio(), FOV);
 
     this.camera.aspect = this.aspect;
+
+    this.camera.setViewOffset(stage.width, stage.height, -stage.x, -stage.y, canvas.width, canvas.height);
 
     this.camera.updateProjectionMatrix();
 
@@ -419,7 +419,7 @@ export class World {
         onUpdate: () => {
           mesh.position.lerpVectors(source.position, dest.position, p.t);
 
-          mesh.position.y += Math.sin(Math.PI * p.t) * 1.1;
+          mesh.position.y += Math.sin(Math.PI * p.t) * 1.6;
 
           mesh.rotation.set(p.t * 4, p.t * 6, 0);
         },
@@ -458,6 +458,8 @@ export class World {
     this.camera.position.y += Math.sin(t * 0.62) * 0.05;
 
     this.camera.lookAt(this.cam.target);
+
+    this.env.update(t, this.camera.position);
 
     this.sun.position.copy(this.cam.target).add(v(-4, 9, 6));
 

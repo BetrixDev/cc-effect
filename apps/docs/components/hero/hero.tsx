@@ -2,7 +2,6 @@
 
 import { animate, utils } from "animejs";
 import type { JSAnimation } from "animejs";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./hero.css";
 import { icons } from "./icons";
@@ -98,7 +97,13 @@ export function Hero() {
       const created = new mod.World(canvas, SCENES[0].id);
 
       const fit = () => {
-        created.setSize(stage.clientWidth, stage.clientHeight);
+        const box = canvas.getBoundingClientRect();
+        const area = stage.getBoundingClientRect();
+
+        created.setSize(
+          { width: box.width, height: box.height },
+          { x: area.left - box.left, y: area.top - box.top, width: area.width, height: area.height },
+        );
       };
 
       world = created;
@@ -110,6 +115,8 @@ export function Hero() {
       observer = new ResizeObserver(fit);
 
       observer.observe(stage);
+
+      observer.observe(canvas);
 
       showIdle(created);
     });
@@ -270,17 +277,13 @@ export function Hero() {
 
   return (
     <section className="hb-hero">
+      <canvas className="hb-canvas" ref={canvasRef} aria-hidden />
+      <div className="hb-vignette" aria-hidden />
       <header className="hb-head">
-        <h1 className="hb-title">Effect, running on CC: Tweaked computers.</h1>
-        <div className="hb-ctas">
-          <Link href="/docs" className="hb-btn">
-            Get started
-          </Link>
-        </div>
+        <h1 className="hb-title">Effect for CC: Tweaked Computers</h1>
       </header>
 
       <div className="hb-stage" ref={stageRef} role="img" aria-label={`${scene.name}: ${scene.caption}`}>
-        <canvas className="hb-canvas" ref={canvasRef} />
         <div className="hb-overlay" aria-hidden>
           <div className="hb-panel-pos">
             <div className="hb-panel" ref={panelRef} style={{ opacity: 0 }}>

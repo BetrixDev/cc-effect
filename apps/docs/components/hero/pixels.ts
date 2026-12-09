@@ -1,3 +1,5 @@
+import { seededRandom } from "./random";
+
 type Rgb = readonly [number, number, number];
 
 /** Colours for the characters of a pixel map. */
@@ -31,35 +33,20 @@ export const context2d = (canvas: HTMLCanvasElement) => {
   return ctx;
 };
 
-const mulberry32 = (seed: number) => {
-  let state = seed;
-
-  return () => {
-    state = (state + 0x6d_2b_79_f5) | 0;
-
-    let t = state;
-
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-};
-
 const FLAT = new Set(["S", "G"]);
 
 const clamp = (c: number) => Math.round(Math.min(255, Math.max(0, c)));
 
 /**
  * Paint a pixel map (one string per row, one character per pixel) onto a canvas, with a little
- * seeded grain so faces don't look flat. Screens (`S`) and lights (`G`) are drawn without grain.
+ * seeded grain so faces don't look flat. Screens (`S`) and lights (`G`) are drawn without grain, and
+ * `.` is left transparent.
  *
  * Every texture on the site is an original design: the licences on Mojang's and CC: Tweaked's
  * art don't allow using it on a website.
  */
 export const draw = (rows: ReadonlyArray<string>, palette: Palette, seed: number, grain = 0.05) => {
-  const rand = mulberry32(seed);
+  const rand = seededRandom(seed);
   const canvas = document.createElement("canvas");
 
   canvas.width = rows[0]?.length ?? 0;
@@ -73,6 +60,10 @@ export const draw = (rows: ReadonlyArray<string>, palette: Palette, seed: number
     }
 
     row.split("").forEach((ch, x) => {
+      if (ch === ".") {
+        return;
+      }
+
       const base = palette[ch];
 
       if (base === undefined) {
