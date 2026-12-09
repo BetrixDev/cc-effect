@@ -1,0 +1,7 @@
+{
+  "title": "Create",
+  "description": "Create's blocks & Tweaked Controllers",
+  "icon": "Cog",
+  "root": true,
+  "pages": ["index", "kinetics", "trains", "display", "logistics", "controller"]
+}

@@ -128,6 +128,25 @@
         "typescript": "6.0.2",
       },
     },
+    "examples/create": {
+      "name": "@cc-effect/example-create",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "@cc-effect/create": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/cli": "workspace:*",
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+      },
+    },
     "examples/dashboard": {
       "name": "@cc-effect/example-dashboard",
       "version": "0.0.0",
@@ -278,6 +297,26 @@
         "@typescript-to-lua/language-extensions": "catalog:",
         "lua-types": "catalog:",
         "typescript": "6.0.2",
+      },
+    },
+    "packages/create": {
+      "name": "@cc-effect/create",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
       },
     },
     "packages/create-cc-effect": {
@@ -473,9 +512,13 @@
 
     "@cc-effect/cli": ["@cc-effect/cli@workspace:apps/cli"],
 
+    "@cc-effect/create": ["@cc-effect/create@workspace:packages/create"],
+
     "@cc-effect/docs": ["@cc-effect/docs@workspace:apps/docs"],
 
     "@cc-effect/example-advanced-peripherals": ["@cc-effect/example-advanced-peripherals@workspace:examples/advanced-peripherals"],
+
+    "@cc-effect/example-create": ["@cc-effect/example-create@workspace:examples/create"],
 
     "@cc-effect/example-dashboard": ["@cc-effect/example-dashboard@workspace:examples/dashboard"],
 
@@ -1643,7 +1686,11 @@
 
     "@cc-effect/cc/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
+    "@cc-effect/create/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
     "@cc-effect/example-advanced-peripherals/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
+    "@cc-effect/example-create/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/example-dashboard/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 

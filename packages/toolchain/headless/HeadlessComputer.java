@@ -43,7 +43,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the shell from {@code startup.lua}, and the computer shuts down when it returns.
  *
  * <p>Options: {@code --core <jar> --program <lua> [--seconds 10] [--tick-ms 50] [--events <file>]
- * [--monitor | --peripherals [more|ap|automata|brain|brain-rs]] [--monitor-size <w>x<h>] [--files <dir>] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
+ * [--monitor | --peripherals [more|ap|automata|brain|brain-rs|create|create-logistics]] [--monitor-size <w>x<h>] [--files <dir>] [--detach <side>@<ms>,...] [--http [game]] [--ready <text>] [--until <text>]}. Game ticks are driven every {@code tick-ms} of real time (50 in game), so a smaller
  * value runs timers faster; the yield timeout stays in real time. Each line of the events file is
  * {@code <ms>\t<name>[\t<s:text|n:number|b:boolean>]...}, queued at that many ms of game time.
  * {@code --monitor} attaches an advanced 39x12 monitor on top; {@code --peripherals} attaches it plus
@@ -54,7 +54,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * detector (right), an environment detector (back), a geo scanner (bottom) and an ME bridge (front);
  * {@code --peripherals brain} attaches what Storage Brain uses: a chat box (left), a barrel to dump
  * into (right), a player detector (back) and a stateful storage network behind an ME bridge (front),
- * or with {@code brain-rs} an RS bridge. {@code --monitor-size} sets the monitor's size at text
+ * or with {@code brain-rs} an RS bridge. {@code --peripherals create} attaches Create fakes in
+ * place of the monitor too: a speedometer (left), a stressometer (right), a speed controller (back),
+ * a sequenced gearshift (bottom), a train station (front) and a train signal (top);
+ * {@code create-logistics} a display link (left), a stock ticker (right), a packager (back), a
+ * redstone requester (bottom), a tweaked controller (front) and a nixie tube (top). {@code --monitor-size} sets the monitor's size at text
  * scale 1 (39x12 by default). {@code --files} copies a directory's files onto the computer before
  * it starts. {@code --detach} removes the peripheral on a side at that
  * many ms of game time (counted like events). Main-thread methods run on a main thread ticked with
@@ -1559,6 +1563,392 @@ public final class HeadlessComputer {
         }
     }
 
+    /**
+     * Create's tables in a fixed text form for fakes to print: maps as {@code {key=value,...}} with
+     * keys sorted, lists (maps keyed 1..n) as {@code [a,b]}, whole numbers without a decimal point.
+     */
+    static String show(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            if (!map.isEmpty() && map.keySet().stream().allMatch(key -> key instanceof Number)) {
+                var list = new ArrayList<String>();
+                for (var i = 1; i <= map.size(); i++) list.add(show(map.get((double) i)));
+                return "[" + String.join(",", list) + "]";
+            }
+            var entries = new TreeMap<String, String>();
+            map.forEach((key, item) -> entries.put(String.valueOf(key), show(item)));
+            var parts = new ArrayList<String>();
+            entries.forEach((key, item) -> parts.add(key + "=" + item));
+            return "{" + String.join(",", parts) + "}";
+        }
+        if (value instanceof List<?> list) return "[" + String.join(",", list.stream().map(HeadlessComputer::show).toList()) + "]";
+        if (value instanceof Number number && number.doubleValue() == Math.rint(number.doubleValue())) return String.valueOf(number.longValue());
+        return String.valueOf(value);
+    }
+
+    /** Create's {@code StringHelper.snakeCaseToCamelCase}. */
+    static String camel(String text) {
+        var builder = new StringBuilder(text.substring(0, 1).toUpperCase());
+        for (var i = 1; i < text.length(); i++) {
+            var j = text.indexOf('_', i);
+            if (j == -1) { builder.append(text.substring(i)); break; }
+            builder.append(text, i, j).append(text.substring(j + 1, j + 2).toUpperCase());
+            i = j + 1;
+        }
+        return builder.toString();
+    }
+
+    /** Create's {@code StringHelper.camelCaseToSnakeCase}. */
+    static String snake(String text) {
+        var builder = new StringBuilder();
+        for (var c : text.toCharArray()) {
+            if (Character.isUpperCase(c)) builder.append('_').append(Character.toLowerCase(c));
+            else builder.append(c);
+        }
+        if (!builder.isEmpty() && builder.charAt(0) == '_') builder.deleteCharAt(0);
+        return builder.toString();
+    }
+
+    /** What Create's station does to the keys of a schedule it is given ({@code toNBTTag}), or gives back. */
+    static Object rekey(Object value, boolean toCamel) {
+        if (value instanceof Map<?, ?> map) {
+            var isList = !map.isEmpty() && map.keySet().stream().allMatch(key -> key instanceof Number);
+            var out = new LinkedHashMap<Object, Object>();
+            map.forEach((key, item) -> {
+                if (isList) { out.put(key, rekey(item, toCamel)); return; }
+                var name = String.valueOf(key);
+                var renamed = toCamel ? (name.equals("id") && map.containsKey("count") ? "id" : camel(name)) : snake(name);
+                out.put(renamed, rekey(item, toCamel));
+            });
+            return out;
+        }
+        return value;
+    }
+
+    /** Create's Speedometer ({@code Create_Speedometer}), turning at 32 RPM. */
+    public static final class Speedometer extends Fake {
+        @Override public String getType() { return "Create_Speedometer"; }
+        @LuaFunction public final float getSpeed() { return 32f; }
+    }
+
+    /** Create's Stressometer ({@code Create_Stressometer}): 128 of 2048 stress units in use. */
+    public static final class Stressometer extends Fake {
+        @Override public String getType() { return "Create_Stressometer"; }
+        @LuaFunction public final float getStress() { return 128f; }
+        @LuaFunction public final float getStressCapacity() { return 2048f; }
+    }
+
+    /** Create's Rotational Speed Controller ({@code Create_RotationSpeedController}). */
+    public static final class SpeedController extends Fake {
+        private volatile int speed = 16;
+        @Override public String getType() { return "Create_RotationSpeedController"; }
+        @LuaFunction(mainThread = true) public final void setTargetSpeed(int speed) { this.speed = speed; say("[speed_controller] " + speed); }
+        @LuaFunction public final float getTargetSpeed() { return speed; }
+    }
+
+    /** Create's Sequenced Gearshift ({@code Create_SequencedGearshift}): each instruction runs for 300 ms of game time. */
+    public static final class SequencedGearshift extends Fake {
+        private long now;
+        private long busyUntil;
+        @Override public String getType() { return "Create_SequencedGearshift"; }
+        @Override synchronized void tick(long gameMs) { now = gameMs; }
+        private synchronized void run(String method, IArguments args) throws LuaException {
+            var modifier = args.count() > 1 ? args.getInt(1) : 1;
+            say("[gearshift] " + method + " " + Math.abs(args.getInt(0)) + " " + modifier);
+            busyUntil = now + 300;
+        }
+        @LuaFunction(mainThread = true) public final void rotate(IArguments args) throws LuaException { run("rotate", args); }
+        @LuaFunction(mainThread = true) public final void move(IArguments args) throws LuaException { run("move", args); }
+        @LuaFunction public final synchronized boolean isRunning() { return now < busyUntil; }
+    }
+
+    /**
+     * Create's Train Station ({@code Create_Station}) with the train {@code Express} stopped at it.
+     * A schedule it is given is printed as Create stores it (CamelCase keys) and given back as
+     * Create reads it out (snake_case). {@code disassemble} takes the train away.
+     */
+    public static final class Station extends Fake {
+        private volatile String train = "Express";
+        private volatile Object schedule;
+        @Override public String getType() { return "Create_Station"; }
+
+        private String trainOrThrow() throws LuaException {
+            if (train == null) throw new LuaException("there is no train present");
+            return train;
+        }
+
+        @LuaFunction public final String getStationName() { return "Central"; }
+        @LuaFunction public final boolean isInAssemblyMode() { return false; }
+        @LuaFunction public final boolean isTrainPresent() { return train != null; }
+        @LuaFunction public final boolean isTrainImminent() { return false; }
+        @LuaFunction public final boolean isTrainEnroute() { return false; }
+        @LuaFunction public final String getTrainName() throws LuaException { return trainOrThrow(); }
+        @LuaFunction public final boolean hasSchedule() throws LuaException { trainOrThrow(); return schedule != null; }
+        @LuaFunction public final Object getSchedule() throws LuaException {
+            trainOrThrow();
+            if (schedule == null) throw new LuaException("train doesn't have a schedule");
+            return rekey(schedule, false);
+        }
+        @LuaFunction(mainThread = true) public final void setSchedule(Map<?, ?> table) throws LuaException {
+            trainOrThrow();
+            schedule = rekey(table, true);
+            say("[station] schedule " + show(schedule));
+        }
+        @LuaFunction(mainThread = true) public final void disassemble() throws LuaException { trainOrThrow(); train = null; }
+        @LuaFunction(mainThread = true) public final void setTrainName(String name) throws LuaException { trainOrThrow(); train = name; }
+        @LuaFunction public final MethodResult distanceTo(String filter) throws LuaException {
+            trainOrThrow();
+            if (filter.startsWith("Central")) return MethodResult.of(120.5, null);
+            if (filter.equals("Island")) return MethodResult.of(null, "cannot-reach");
+            return MethodResult.of(null, "no-target");
+        }
+    }
+
+    /** Create's Train Signal ({@code Create_Signal}): green, an entry signal, {@code Express} in its section. */
+    public static final class Signal extends Fake {
+        private volatile boolean forced;
+        @Override public String getType() { return "Create_Signal"; }
+        @LuaFunction public final String getState() { return "GREEN"; }
+        @LuaFunction public final boolean isForcedRed() { return forced; }
+        @LuaFunction(mainThread = true) public final void setForcedRed(boolean forced) { this.forced = forced; }
+        @LuaFunction public final String getSignalType() { return "ENTRY_SIGNAL"; }
+        @LuaFunction public final Object listBlockingTrainNames() { return Map.of(1, "Express"); }
+    }
+
+    /**
+     * Create's Display Link ({@code Create_DisplayLink}) onto a 4 by 16 display board. {@code update}
+     * prints each line as {@code [display] |line|}.
+     */
+    public static final class DisplayLink extends Fake {
+        private final List<StringBuilder> lines = new ArrayList<>();
+        private int x;
+        private int y;
+        @Override public String getType() { return "Create_DisplayLink"; }
+
+        @LuaFunction public final synchronized void setCursorPos(int x, int y) throws LuaException {
+            if (x < 1 || y < 1) throw new LuaException("cursor position must be larger then 0");
+            this.x = x - 1;
+            this.y = y - 1;
+        }
+        @LuaFunction public final synchronized Object[] getCursorPos() { return new Object[] { x + 1, y + 1 }; }
+        @LuaFunction(mainThread = true) public final Object[] getSize() { return new Object[] { 4, 16 }; }
+        private synchronized void put(String text) {
+            while (lines.size() <= y) lines.add(new StringBuilder());
+            var line = lines.get(y);
+            while (line.length() < x) line.append(' ');
+            line.replace(x, Math.min(line.length(), x + text.length()), text);
+            x += text.length();
+        }
+        @LuaFunction public final void write(String text) { put(text); }
+        @LuaFunction public final void writeBytes(Map<?, ?> table) {
+            var bytes = new byte[table.size()];
+            for (var i = 0; i < bytes.length; i++) bytes[i] = (byte) (((Number) table.get((double) (i + 1))).intValue() & 0xff);
+            put(new String(bytes, StandardCharsets.UTF_8));
+        }
+        @LuaFunction public final synchronized void clear() { lines.clear(); }
+        @LuaFunction public final synchronized void clearLine() { if (y < lines.size()) lines.set(y, new StringBuilder()); }
+        @LuaFunction(mainThread = true) public final synchronized void update() { for (var line : lines) say("[display] |" + line + "|"); }
+    }
+
+    /** Create's Nixie Tube ({@code Create_NixieTube}): prints what it is told to show. */
+    public static final class NixieTube extends Fake {
+        @Override public String getType() { return "Create_NixieTube"; }
+        @LuaFunction(mainThread = true) public final void setText(IArguments args) throws LuaException {
+            say("[nixie] text " + args.getString(0) + " " + args.optString(1, "-"));
+        }
+        @LuaFunction(mainThread = true) public final void setTextColour(String colour) { say("[nixie] colour " + colour); }
+        @LuaFunction(mainThread = true) public final void setSignal(IArguments args) throws LuaException {
+            say("[nixie] signal " + args.count() + " " + show(args.optTable(0).orElse(null)) + " " + show(args.optTable(1).orElse(null)));
+        }
+    }
+
+    static Map<String, Object> item(String name, long count) {
+        var item = new HashMap<String, Object>();
+        item.put("name", name);
+        item.put("count", count);
+        return item;
+    }
+
+    static Map<String, Object> detailed(String name, long count, String displayName, String... tags) {
+        var item = item(name, count);
+        item.put("displayName", displayName);
+        item.put("maxCount", 64);
+        var tagMap = new HashMap<String, Boolean>();
+        for (var tag : tags) tagMap.put(tag, true);
+        item.put("tags", tagMap);
+        return item;
+    }
+
+    /**
+     * Create's Stock Ticker ({@code Create_StockTicker}) over 1000 iron ingots, 5000 cobblestone and 32
+     * oak logs. A request prints {@code [stock] request <address> <filters>} and sends whatever
+     * matches a filter's {@code name} exactly, up to its {@code _requestCount}.
+     */
+    public static final class StockTicker extends Fake {
+        private static final List<Map<String, Object>> STOCK = List.of(
+            detailed("minecraft:iron_ingot", 1000, "Iron Ingot", "c:ingots"),
+            detailed("minecraft:cobblestone", 5000, "Cobblestone", "c:cobblestones"),
+            detailed("minecraft:oak_log", 32, "Oak Log", "minecraft:logs"));
+        @Override public String getType() { return "Create_StockTicker"; }
+        private static Map<Integer, Object> listOf(boolean detailed) {
+            var result = new HashMap<Integer, Object>();
+            for (var i = 0; i < STOCK.size(); i++) {
+                var entry = STOCK.get(i);
+                result.put(i + 1, detailed ? entry : item((String) entry.get("name"), (Long) entry.get("count")));
+            }
+            return result;
+        }
+        @LuaFunction(mainThread = true) public final Object stock(Optional<Boolean> detailed) { return listOf(detailed.orElse(false)); }
+        @LuaFunction(mainThread = true) public final Object getStockItemDetail(int slot) throws LuaException {
+            if (slot < 1 || slot > STOCK.size()) throw new LuaException("Slot " + slot + " out of range");
+            return STOCK.get(slot - 1);
+        }
+        @LuaFunction(mainThread = true) public final long requestFiltered(String address, IArguments args) throws LuaException {
+            var filters = new ArrayList<String>();
+            long sent = 0;
+            for (var i = 1; i < args.count(); i++) {
+                var filter = args.getTable(i);
+                filters.add(show(filter));
+                var limit = filter.get("_requestCount") instanceof Number n ? n.longValue() : Long.MAX_VALUE;
+                for (var entry : STOCK) {
+                    if (entry.get("name").equals(filter.get("name"))) sent += Math.min(limit, (Long) entry.get("count"));
+                }
+            }
+            say("[stock] request " + address + " " + String.join(" ", filters));
+            return sent;
+        }
+        @LuaFunction(mainThread = true) public final Object list() { return Map.of(1, item("minecraft:emerald", 3)); }
+        @LuaFunction(mainThread = true) public final Object getItemDetail(int slot) { return slot == 1 ? detailed("minecraft:emerald", 3, "Emerald") : null; }
+    }
+
+    /** A package, as Create's {@code PackageLuaObject} gives it to Lua: an object with methods. */
+    public static final class Box {
+        private final Packager packager;
+        private volatile String address;
+
+        Box(Packager packager, String address) {
+            this.packager = packager;
+            this.address = address;
+        }
+
+        @LuaFunction public final boolean isEditable() { return packager.held == this; }
+        @LuaFunction public final String getAddress() { return address; }
+        @LuaFunction public final void setAddress(String address) throws LuaException {
+            if (!isEditable()) throw new LuaException("Package is not editable");
+            this.address = address;
+        }
+        @LuaFunction public final Object list() { return Map.of(1, item("minecraft:iron_ingot", 16)); }
+        @LuaFunction public final Object getItemDetail(int slot) { return slot == 1 ? detailed("minecraft:iron_ingot", 16, "Iron Ingot") : null; }
+        @LuaFunction public final Object getOrderData() { return new Order(); }
+    }
+
+    /** A package's order, as Create's {@code PackageOrderLuaObject} gives it. */
+    public static final class Order {
+        @LuaFunction public final int getOrderID() { return 7; }
+        @LuaFunction public final int getIndex() { return 1; }
+        @LuaFunction public final boolean isFinal() { return true; }
+        @LuaFunction public final int getLinkIndex() { return 1; }
+        @LuaFunction public final boolean isFinalLink() { return true; }
+        @LuaFunction public final Object list() { return Map.of(1, item("minecraft:iron_ingot", 16)); }
+        @LuaFunction public final Object getCrafts() {
+            return Map.of(1, Map.of("count", 2, "recipe", Map.of(1, "minecraft:iron_ingot", 5, "minecraft:stick")));
+        }
+    }
+
+    /**
+     * Create's Packager ({@code Create_Packager}). {@code makePackage} boxes 16 iron ingots addressed
+     * to {@code Home} and queues {@code package_created}; the box leaves 500 ms of game time later.
+     */
+    public static final class Packager extends Fake {
+        volatile Box held;
+        private long now;
+        private long leavesAt;
+        private volatile String address = "Home";
+        @Override public String getType() { return "Create_Packager"; }
+        @Override synchronized void tick(long gameMs) {
+            now = gameMs;
+            if (held != null && now >= leavesAt) held = null;
+        }
+        @LuaFunction(mainThread = true) public final synchronized boolean makePackage() {
+            if (held != null) return false;
+            held = new Box(this, address);
+            leavesAt = now + 500;
+            queueOwn("package_created", held);
+            return true;
+        }
+        @LuaFunction(mainThread = true) public final Object getPackage() { return held; }
+        @LuaFunction(mainThread = true) public final String getAddress() { return address; }
+        @LuaFunction(mainThread = true) public final void setAddress(Optional<String> address) { this.address = address.orElse("Home"); }
+        @LuaFunction(mainThread = true) public final Object list() { return Map.of(1, item("minecraft:iron_ingot", 64)); }
+        @LuaFunction(mainThread = true) public final Object getItemDetail(int slot) { return null; }
+    }
+
+    /** Create's Redstone Requester ({@code Create_RedstoneRequester}): prints each request it is given. */
+    public static final class RedstoneRequester extends Fake {
+        private volatile String config = "allow_partial";
+        private volatile String address = "";
+        @Override public String getType() { return "Create_RedstoneRequester"; }
+        private static String slots(IArguments args, int from) throws LuaException {
+            var parts = new ArrayList<String>();
+            for (var i = from; i < from + 9; i++) {
+                var arg = args.get(i);
+                parts.add(arg instanceof Map<?, ?> map ? map.get("name") + "*" + show(map.get("count")) : arg == null ? "-" : "?" + arg);
+            }
+            return String.join(",", parts);
+        }
+        @LuaFunction(mainThread = true) public final void request() { say("[requester] request " + address); }
+        @LuaFunction(mainThread = true) public final void setRequest(IArguments args) throws LuaException { say("[requester] set " + args.count() + " " + slots(args, 0)); }
+        @LuaFunction(mainThread = true) public final void setCraftingRequest(IArguments args) throws LuaException {
+            say("[requester] craft " + args.getInt(0) + " " + slots(args, 1));
+        }
+        @LuaFunction(mainThread = true) public final Object getRequest() { return Map.of(1, item("minecraft:iron_ingot", 4), 3, item("minecraft:stick", 2)); }
+        @LuaFunction(mainThread = true) public final String getConfiguration() { return config; }
+        @LuaFunction(mainThread = true) public final void setConfiguration(String config) { this.config = config; }
+        @LuaFunction(mainThread = true) public final String getAddress() { return address; }
+        @LuaFunction(mainThread = true) public final void setAddress(String address) { this.address = address; }
+    }
+
+    /**
+     * Create: Tweaked Controllers' lectern controller ({@code tweaked_controller}). Counting from the
+     * first {@code setFullPrecision} call: Steve takes it at 300 ms of game time (queueing
+     * {@code controller_start_using} with his UUID, and no attachment name, as the mod does), holds
+     * button 1 and pushes the left stick halfway until 600 ms, and leaves at 900 ms. The left stick's
+     * Y axis drifts at 0.02 throughout.
+     */
+    public static final class TweakedController extends Fake {
+        private static final String STEVE = "00000000-0000-0000-0000-000000000001";
+        private long now;
+        private long startedAt = -1;
+        private boolean using;
+        private volatile boolean fullPrecision;
+        @Override public String getType() { return "tweaked_controller"; }
+        @Override synchronized void tick(long gameMs) {
+            now = gameMs;
+            if (startedAt < 0) return;
+            var shouldUse = now >= startedAt + 300 && now < startedAt + 900;
+            if (shouldUse == using) return;
+            using = shouldUse;
+            for (var computer : computers) computer.queueEvent(using ? "controller_start_using" : "controller_stop_using", STEVE);
+        }
+        private synchronized boolean active() { return startedAt >= 0 && now >= startedAt + 300 && now < startedAt + 600; }
+        @LuaFunction public final synchronized boolean hasUser() { return using; }
+        @LuaFunction public final synchronized String getUserUUID() { return using ? STEVE : null; }
+        @LuaFunction public final boolean getButton(int index) throws LuaException {
+            if (index < 1 || index > 15) throw new LuaException("Index out of range : [1,15]");
+            return index == 1 && active();
+        }
+        @LuaFunction public final float getAxis(int index) throws LuaException {
+            if (index < 1 || index > 6) throw new LuaException("Index out of range : [1,6]");
+            if (index == 1 && active()) return 0.5f;
+            return index == 2 ? 0.02f : 0f;
+        }
+        @LuaFunction public final synchronized void setFullPrecision(boolean value) {
+            fullPrecision = value;
+            if (startedAt < 0) startedAt = now;
+            say("[controller] full precision " + value);
+        }
+        @LuaFunction public final boolean isFullPrecision() { return fullPrecision; }
+    }
+
     private record Detach(long at, ComputerSide side) {}
 
     public static void main(String[] argv) throws Exception {
@@ -1617,7 +2007,8 @@ public final class HeadlessComputer {
         var computer = new Computer(context, environment, terminal, 0);
         var peripherals = options.containsKey("peripherals");
         var size = options.getOrDefault("monitor-size", "39x12").split("x");
-        var monitor = options.containsKey("monitor") || peripherals ? new Monitor(Integer.parseInt(size[0]), Integer.parseInt(size[1])) : null;
+        var createSides = peripherals && options.get("peripherals").startsWith("create");
+        var monitor = (options.containsKey("monitor") || peripherals) && !createSides ? new Monitor(Integer.parseInt(size[0]), Integer.parseInt(size[1])) : null;
         var fakes = new ArrayList<Fake>();
         if (monitor != null) computer.getEnvironment().setPeripheral(ComputerSide.TOP, monitor);
         if (peripherals) {
@@ -1630,6 +2021,12 @@ public final class HeadlessComputer {
                     ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(options.get("peripherals").equals("brain")));
                 case "brain-ap08" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBoxV8(), ComputerSide.RIGHT, new Bin(),
                     ComputerSide.BACK, new PlayerDetectorV8(), ComputerSide.FRONT, new NetworkV8());
+                case "create" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Speedometer(), ComputerSide.RIGHT, new Stressometer(),
+                    ComputerSide.BACK, new SpeedController(), ComputerSide.BOTTOM, new SequencedGearshift(), ComputerSide.FRONT, new Station(),
+                    ComputerSide.TOP, new Signal());
+                case "create-logistics" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new DisplayLink(), ComputerSide.RIGHT, new StockTicker(),
+                    ComputerSide.BACK, new Packager(), ComputerSide.BOTTOM, new RedstoneRequester(), ComputerSide.FRONT, new TweakedController(),
+                    ComputerSide.TOP, new NixieTube());
                 case "automata" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Compass(), ComputerSide.RIGHT, new WeakAutomata(),
                     ComputerSide.BACK, new EndAutomata(), ComputerSide.BOTTOM, new HusbandryAutomata(), ComputerSide.FRONT, new Chunky());
                 default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),

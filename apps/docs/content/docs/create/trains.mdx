@@ -1,0 +1,105 @@
+---
+title: Trains
+description: Train Stations and their schedules, Train Signals and Train Observers.
+---
+
+## Station
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { Station } from "@cc-effect/create";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const station = yield* Peripheral.find(Station);
+
+  yield* station.trains.pipe(
+    Stream.filter((movement) => movement._tag === "Arrival"),
+    Stream.runForEach((movement) =>
+      Effect.gen(function* () {
+        const reach = yield* station.reach("Mine*");
+
+        if (reach._tag === "Reachable") {
+          yield* Effect.log(`${movement.train} is ${reach.distance} blocks from the mine`);
+        }
+      }),
+    ),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+| Call                                                  | Gives                                                             |
+| ----------------------------------------------------- | ----------------------------------------------------------------- |
+| `stationName`, `setStationName(name)`                 | The station's name                                                |
+| `isTrainPresent`, `isTrainImminent`, `isTrainEnroute` | Whether a train is stopped here, about to arrive, or on its way   |
+| `trainName`, `setTrainName(name)`                     | The train stopped here; `None` if there isn't one                 |
+| `schedule`, `setSchedule(schedule)`                   | Its schedule; `None` if it has none, or there is no train         |
+| `reach(station)`                                      | `Reachable` with a distance, `CannotReach` or `NoTarget`          |
+| `isInAssemblyMode`, `setAssemblyMode(on)`             | Assembly mode                                                     |
+| `assemble`, `disassemble`                             | Builds the train in front of it, or takes the one here apart      |
+| `trains`                                              | `Imminent`, `Arrival` and `Departure`, each with the train's name |
+
+Station names in `reach` and in schedules are globs: `*` matches anything. Calls about the train fail with `CreateError` when there isn't one (`"there is no train present"`), or when the station isn't on a track (`"station is not connected to a track"`).
+
+## Schedules
+
+A schedule is a list of entries, each an instruction and the conditions the train waits for. The train moves on once any group of conditions is met, a group being met when all of its conditions are:
+
+```ts
+import type { TrainSchedule } from "@cc-effect/create";
+
+const shuttle: TrainSchedule = {
+  cyclic: true,
+  entries: [
+    {
+      instruction: { _tag: "Destination", station: "Mine*" },
+      conditions: [
+        // full, or waited two minutes
+        [{ _tag: "ItemThreshold", item: Option.none(), comparison: ">", threshold: 26, measure: "stacks" }],
+        [{ _tag: "Delay", value: 2, unit: "minutes" }],
+      ],
+    },
+    { instruction: { _tag: "Throttle", percent: 50 } },
+    {
+      instruction: { _tag: "Destination", station: "Central" },
+      conditions: [[{ _tag: "Idle", value: 5, unit: "seconds" }]],
+    },
+  ],
+};
+
+yield* station.setSchedule(shuttle);
+```
+
+| Instruction       | Fields                           |
+| ----------------- | -------------------------------- |
+| `Destination`     | `station`, a glob                |
+| `Rename`          | `title`                          |
+| `Throttle`        | `percent` of top speed, 5 to 100 |
+| `DeliverPackages` |                                  |
+| `FetchPackages`   | `address`, a glob                |
+
+| Condition             | Fields                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `Delay`, `Idle`       | `value` and `unit` (`ticks`, `seconds`, `minutes`)                                                  |
+| `TimeOfDay`           | `hour`, `minute`, and `every` (ticks: 24000 is once a day)                                          |
+| `ItemThreshold`       | `item` (`None` for any), `comparison` (`>`, `<`, `=`), `threshold`, `measure` (`items` or `stacks`) |
+| `FluidThreshold`      | `bucket` (a bucket item, `None` for any), `comparison`, `threshold` in buckets                      |
+| `RedstoneLink`        | `frequency` (two items, `None` for an empty slot) and `powered`                                     |
+| `PlayerCount`         | `count` and `exact`                                                                                 |
+| `Powered`, `Unloaded` | The station has a redstone signal; its chunk is unloaded                                            |
+
+Only `Destination` and the package instructions take conditions. Instructions and conditions from other mods read as `Other`, with Create's `id` and `data`, and can be written back the same way. A schedule read from a train (`ReadSchedule`) also has `progress`, the entry it is on, and Create's own table as `raw`.
+
+Create passes schedules through Minecraft's NBT. Item filters with components (a named or enchanted item) in a threshold condition may not survive a read and write unchanged.
+
+## Signal
+
+`state` (`RED`, `YELLOW`, `GREEN` or `INVALID`) and its `changes`; `isForcedRed` and `setForcedRed(on)`, which holds it at red like a redstone signal would; `type` (`ENTRY_SIGNAL` or `CROSS_SIGNAL`) and `cycleType`; and `blockingTrains`, the trains in the section it guards. Calls about its section fail with `CreateError` `"no signal"` when it isn't placed against a track.
+
+## Train Observer
+
+`isTrainPassing`, `passingTrain` (`None` when there isn't one), and `passes`: `{ train, passing: true }` as a train starts passing, then `{ train, passing: false }`.

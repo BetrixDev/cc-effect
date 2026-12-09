@@ -1,0 +1,107 @@
+---
+title: Create
+description: Typed Effect handles for every Create peripheral, from gauges and train stations to stock tickers, plus Create Tweaked Controllers' gamepad lectern.
+---
+
+[Create](https://modrinth.com/mod/create) makes many of its blocks peripherals: gauges, motors, train stations and signals, Display Links, and the logistics blocks added in Create 6. `@cc-effect/create` gives every one of them a typed handle in the same style as `@cc-effect/cc`'s own peripherals: calls are `Effect`s, events are `Stream`s, Create's results are decoded into typed objects, and its failures are typed errors. It also covers the lectern controller from [Create: Tweaked Controllers](https://modrinth.com/mod/create-tweaked-controllers).
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { DisplayLink, Station } from "@cc-effect/create";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const station = yield* Peripheral.find(Station);
+  const board = yield* Peripheral.find(DisplayLink);
+
+  yield* station.trains.pipe(
+    Stream.runForEach((movement) => board.show([`${movement.train}`, movement._tag])),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+It targets Create 6.0.7 and later for Minecraft 1.21.1, whose computer API hasn't changed since, and Create: Tweaked Controllers 1.2.7.
+
+## Installing
+
+```sh
+bun add @cc-effect/create
+```
+
+It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already has.
+
+## The peripherals
+
+| Kind                                 | Block                                       | Page                                  |
+| ------------------------------------ | ------------------------------------------- | ------------------------------------- |
+| `Speedometer`, `Stressometer`        | Speedometer, Stressometer                   | [Kinetics](/docs/create/kinetics)     |
+| `SpeedController`, `CreativeMotor`   | Rotational Speed Controller, Creative Motor | [Kinetics](/docs/create/kinetics)     |
+| `SequencedGearshift`, `Sticker`      | Sequenced Gearshift, Sticker                | [Kinetics](/docs/create/kinetics)     |
+| `Station`, `Signal`, `TrainObserver` | Train Station, Train Signal, Train Observer | [Trains](/docs/create/trains)         |
+| `DisplayLink`, `NixieTube`           | Display Link, Nixie Tube                    | [Display](/docs/create/display)       |
+| `Packager`, `Repackager`             | Packager, Re-Packager                       | [Logistics](/docs/create/logistics)   |
+| `Frogport`, `Postbox`                | Frogport, Postbox                           | [Logistics](/docs/create/logistics)   |
+| `StockTicker`, `RedstoneRequester`   | Stock Ticker, Redstone Requester            | [Logistics](/docs/create/logistics)   |
+| `TableClothShop`                     | Table Cloth                                 | [Logistics](/docs/create/logistics)   |
+| `TweakedController`                  | Tweaked Lectern Controller                  | [Controller](/docs/create/controller) |
+
+Every kind works with the `Peripheral` functions from `@cc-effect/cc`:
+
+```ts
+const station = yield* Peripheral.find(Station); // the first station, or PeripheralNotFound
+const gauges = yield* Peripheral.findAll(Stressometer); // every stressometer
+const link = yield* Peripheral.wrap(DisplayLink, "left"); // by side or network name
+```
+
+Most programs want each block as a service, chosen once when the program starts:
+
+```ts
+class Platform extends Peripheral.Service<Platform>()("Platform", Station) {}
+
+CcRuntime.runMain(program, { layer: Platform.layer() });
+```
+
+## Attaching a computer changes the block
+
+Create hands a block over to the computer: its own screen is replaced by a "controlled by computer" one while a computer is attached. Some blocks do more:
+
+- A Nixie Tube row goes blank, and goes back to its redstone display when the last computer detaches.
+- A Packager forgets an address a computer set whenever a computer attaches or detaches, and goes back to its sign's.
+
+## Errors
+
+Every call can fail with `PeripheralFailure` from `@cc-effect/cc`: `PeripheralDetached` if the block is broken or unplugged mid-call, or `PeripheralCallError` for anything else Create throws. `CreateFailure` adds two errors:
+
+```ts
+class CreateError {
+  readonly _tag: "CreateError";
+  readonly peripheral: string;
+  readonly method: string;
+  /** "there is no train present", "no signal", "Package is not editable", ... */
+  readonly reason: CreateReason;
+}
+
+class CreateInvalidArgument {
+  readonly _tag: "CreateInvalidArgument";
+  readonly peripheral: string;
+  readonly method: string;
+  readonly message: string;
+}
+```
+
+`CreateError` is one of the errors Create throws itself, word for word; `CreateReason` lists them, so your editor completes them. `CreateInvalidArgument` is an argument Create would refuse (a speed past 256, a tenth item slot, a Nixie glow width of 9), caught before the call is made.
+
+Where nothing being there is ordinary, the handle returns an `Option` instead of failing: no train at the station, no schedule, no package held, an empty slot.
+
+## Items
+
+Lists of items come back as `Stack`s (`slot`, `name`, `count`) like a chest's `list`, or as `ItemCount`s where there are no slots (stock, orders, requests). Single items in full detail are `ItemDetail`s, the same as `@cc-effect/cc`'s inventories give.
+
+Calls that take items for a request's or shop's nine slots take a registry name or `{ name, count }`, and `false` for an empty slot:
+
+```ts
+yield* requester.setItems(["minecraft:iron_ingot", false, { name: "minecraft:stick", count: 4 }]);
+```
