@@ -1,0 +1,51 @@
+---
+title: Kinetics
+description: Gauges, the Rotational Speed Controller, the Creative Motor, the Sequenced Gearshift and the Sticker.
+---
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { SpeedController, Stressometer } from "@cc-effect/create";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const gauge = yield* Peripheral.find(Stressometer);
+  const controller = yield* Peripheral.find(SpeedController);
+
+  yield* gauge.changes.pipe(
+    Stream.filter((reading) => reading._tag === "Overstressed"),
+    Stream.runForEach(() => controller.setTargetSpeed(32)),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+## Gauges
+
+| Call                    | Gives                                                                 |
+| ----------------------- | --------------------------------------------------------------------- |
+| `Speedometer.speed`     | RPM, negative when turning the other way                              |
+| `Speedometer.changes`   | The new speed each time it changes; 0 while overstressed              |
+| `Stressometer.stress`   | Stress units in use                                                   |
+| `Stressometer.capacity` | Stress units the network's sources give                               |
+| `Stressometer.changes`  | `{ _tag: "Stress", stress, capacity }`, or `{ _tag: "Overstressed" }` |
+
+## Speed Controller and Creative Motor
+
+`SpeedController` has `targetSpeed` and `setTargetSpeed(rpm)`; `CreativeMotor` has `generatedSpeed` and `setGeneratedSpeed(rpm)`. Speeds are whole numbers from -256 to 256; a negative one turns the other way.
+
+## Sequenced Gearshift
+
+```ts
+yield* gearshift.rotate(90); // a quarter turn, then wait until it's done
+yield* gearshift.rotate(-180, { fast: true }); // half a turn back, at twice the speed
+yield* gearshift.move(4, { wait: false }); // start moving a piston 4 blocks, don't wait
+```
+
+Each call replaces the gearshift's sequence with one instruction and runs it. A negative amount turns the other way. `rotate` and `move` wait until the gearshift is idle again unless `wait` is `false`; `isRunning` says whether it still is.
+
+## Sticker
+
+`isExtended`, `isAttached` (extended and stuck to a block), and `extend`, `retract` and `toggle`, which give `true` if the sticker moved.

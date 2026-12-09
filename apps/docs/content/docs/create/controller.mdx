@@ -1,0 +1,43 @@
+---
+title: Controller
+description: Gamepad input from Create Tweaked Controllers' lectern controller.
+---
+
+[Create: Tweaked Controllers](https://modrinth.com/mod/create-tweaked-controllers) adds a controller that reads a gamepad (or keyboard and mouse). Placed on a lectern, it is a peripheral, `TweakedController`, while a player uses it.
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { TweakedController } from "@cc-effect/create";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const pad = yield* Peripheral.find(TweakedController);
+
+  yield* pad.buttonEvents().pipe(
+    Stream.filter((event) => event._tag === "Pressed"),
+    Stream.runForEach(({ button }) => Effect.log(`pressed ${button}`)),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+The mod has no events for buttons or sticks, so these streams poll, once a game tick by default:
+
+| Call                         | Gives                                                               |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `states(options?)`           | The whole state each time it changes, starting with the current one |
+| `buttonEvents(options?)`     | `Pressed` and `Released`, with the button                           |
+| `state`                      | The state now                                                       |
+| `button(name)`, `axis(name)` | One button or axis now                                              |
+| `user`                       | The UUID of the player using it; `None` when nobody is              |
+| `uses`                       | `Started` and `Stopped`, with the player's UUID                     |
+
+A state is `{ user, buttons, axes }`. Buttons are named by their place on an Xbox-style gamepad: `a`, `b`, `x`, `y`, `leftBumper`, `rightBumper`, `back`, `start`, `guide`, `leftStick`, `rightStick` and `dpadUp`, `dpadRight`, `dpadDown`, `dpadLeft`. Axes are `leftX`, `leftY`, `rightX`, `rightY` (-1 to 1; up is negative on most gamepads), and `leftTrigger` and `rightTrigger` (0 to 1).
+
+Options: `every` sets the time between polls, and `deadzone` (0.05 by default) reads small stick movements as 0.
+
+By default the mod sends axes rounded to the 1/15 steps of a redstone signal. `states` and `buttonEvents` turn on full precision (`setFullPrecision`), which sends exact values.
+
+`uses` comes from the mod's events, which don't say which controller they're about. With two controllers on one computer, compare `user` on each instead.

@@ -1,0 +1,39 @@
+{
+  "name": "@cc-effect/create",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Create (MC 1.21.1) for cc-effect: typed Effect handles for every Create peripheral and the Tweaked Controller, with events as Streams.",
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cc-effect/toolchain": "workspace:*",
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@jackmacwindows/cc-types": "catalog:",
+    "@jackmacwindows/craftos-types": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript-to-lua/language-extensions": "catalog:",
+    "lua-types": "catalog:",
+    "typescript": "6.0.2",
+    "vitest": "catalog:"
+  },
+  "cc-effect": {
+    "source": "./src/index.ts"
+  }
+}

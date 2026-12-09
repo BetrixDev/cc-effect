@@ -1,0 +1,59 @@
+---
+title: Logistics
+description: Stock Tickers, Packagers, Frogports and Postboxes, Redstone Requesters and Table Cloth shops.
+---
+
+## Stock Ticker
+
+```ts
+import { Match, StockTicker } from "@cc-effect/create";
+
+const ticker = yield* Peripheral.find(StockTicker);
+
+const iron = (yield* ticker.stock).find((item) => item.name === "minecraft:iron_ingot");
+
+const sent = yield* ticker.request(
+  "Workshop",
+  { name: "iron_ingot", limit: 64 },
+  { tags: ["minecraft:logs"], count: Match.atLeast(16), limit: 32 },
+);
+```
+
+| Call                           | Gives                                                              |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `stock`                        | Every item its stock links reach, and how many                     |
+| `detailedStock`                | The same with CC's full detail of each item; slower                |
+| `stockItem(index)`             | One entry of `stock`, from 1, in full detail                       |
+| `request(address, ...filters)` | Sends what matches any filter to `address`; how many items it sent |
+| `payments`, `payment(slot)`    | What its shops have taken                                          |
+
+A filter matches an item when every field given matches: `name` (without a namespace, `minecraft:` is assumed), `displayName`, `count` (how many the network holds), `tags` (all of them), and `fields` for any other field of CC's item detail. `limit` caps how many of the matching items are sent. `Match` builds comparisons for a field: `Match.glob("*_log")`, `Match.regex(...)`, `Match.atLeast(16)`, `Match.above`, `Match.below`, `Match.atMost`, `Match.not(...)`, `Match.any(...)` and `Match.all(...)`.
+
+## Packages
+
+A `Package` is a box a packager made, or one a frogport or postbox sent or received: `address`, `contents` (a slot list), `item(slot)`, and `order`, when it was sent for a request (its `id`, `index`, whether it `isFinal`, the order's `items` and `crafts`). Only a package a packager is still holding can be readdressed with `setAddress`; `isEditable` says whether this one can.
+
+## Packager and Re-Packager
+
+```ts
+const packager = yield* Peripheral.find(Packager);
+
+if (yield* packager.makePackage) {
+  const box = yield* packager.heldPackage;
+  // ...
+}
+```
+
+`makePackage` boxes up the inventory behind it, giving `false` when it is still holding a package or found nothing. `heldPackage` is the package it holds. `address` and `setAddress(address?)` set where new packages go; leaving the address out goes back to the sign's. `contents` and `item(slot)` read the inventory it packs from. `packages` streams `Created` and `Received` events; a `Repackager`'s also has `Repackaged`, with how many packages it put back together.
+
+## Frogport and Postbox
+
+`address` and `setAddress(address)` (a glob of the addresses it takes in), `mode` and `setMode` (`"send"` or `"sendReceive"`; `None` and `false` while it isn't linked to anything), `contents` and `item(slot)`, and `packages`: `Sent` and `Received`.
+
+## Redstone Requester
+
+`setItems(items)` stores a request of up to nine slots, and `setCraft(count, recipe)` a request for `count` crafts of a 3×3 recipe; `items` reads it back. `request` sends it now, as a redstone pulse would. `mode` and `setMode` are `"allowPartial"` or `"strict"`; `address` and `setAddress` where it goes.
+
+## Table Cloth
+
+A table cloth with a price tag is a shop. `isShop`, `address` and `setAddress`, `price` and `setPrice(item, count)` (1 to 100), and `wares` and `setWares(items)`. Calls other than `isShop` fail with `CreateError` `"TableCloth is not a shop!"` on a plain table cloth, and `setWares` with `"Tablecloth isn't empty."` while items are displayed on it by hand.

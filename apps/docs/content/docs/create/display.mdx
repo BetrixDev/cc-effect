@@ -1,0 +1,31 @@
+---
+title: Display
+description: Display Links and Nixie Tubes.
+---
+
+## Display Link
+
+A Display Link with a computer as its source shows what the computer writes on its target: a Display Board, a sign, a lectern, Nixie Tubes and the rest.
+
+```ts
+const board = yield* Peripheral.find(DisplayLink);
+
+yield* board.show(["Central", "Express: at platform"]);
+```
+
+`show(lines)` replaces the whole text, one line per row, and sends it to the target. For finer control there are `setCursor(x, y)` and `cursor` (from 1, like `term`), `write(text)`, `clearLine`, `clear`, and `update`, which sends what was written: nothing shows until it runs.
+
+`size` asks the target how much it holds: `{ rows, columns }`. `write` takes any text, not only ASCII.
+
+Every computer attached to a Display Link shares its cursor.
+
+## Nixie Tube
+
+```ts
+const tubes = yield* Peripheral.find(NixieTube);
+
+yield* tubes.setText("42", "lime");
+yield* tubes.setSignal({ r: 255, g: 0, b: 0, blinkPeriod: 20, blinkOffTime: 10 });
+```
+
+`setText(text, colour?)` shows text along the whole row, two characters a tube; `setColour(colour)` recolours it (a dye name). `setSignal(first?, second?)` lights the tube's two halves like a train signal instead: `r`, `g` and `b` from 0 to 255, `glowWidth` and `glowHeight` from 1 to 4, `blinkPeriod` and `blinkOffTime` in ticks. Fields left out keep their value; all colours at 0 turns a half off.
