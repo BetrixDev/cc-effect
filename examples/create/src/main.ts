@@ -1,6 +1,14 @@
 import { CcRuntime, Peripheral } from "@cc-effect/cc";
-import { DisplayLink, SpeedController, Station, Stressometer } from "@cc-effect/create";
-import type { TrainMovement, TrainSchedule } from "@cc-effect/create";
+import {
+  DisplayLink,
+  SpeedController,
+  Station,
+  Stop,
+  Stressometer,
+  TrainSchedule,
+  Wait,
+} from "@cc-effect/create";
+import type { TrainMovement } from "@cc-effect/create";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -14,21 +22,10 @@ class Stress extends Peripheral.Service<Stress>()("Stress", Stressometer) {}
 
 class Throttle extends Peripheral.Service<Throttle>()("Throttle", SpeedController) {}
 
-const shuttle: TrainSchedule = {
-  cyclic: true,
-  entries: [
-    {
-      instruction: { _tag: "Destination", station: "Mine*" },
-      conditions: [
-        [{ _tag: "ItemThreshold", item: Option.none(), comparison: ">", threshold: 26, measure: "stacks" }],
-      ],
-    },
-    {
-      instruction: { _tag: "Destination", station: "Central" },
-      conditions: [[{ _tag: "Idle", value: 5, unit: "seconds" }]],
-    },
-  ],
-};
+const shuttle = TrainSchedule.loop(
+  Stop.at("Mine*").until(Wait.items(">", 26, "stacks").or(Wait.minutes(2))),
+  Stop.at("Central").until(Wait.idle("5 seconds")),
+);
 
 const status = (movement: TrainMovement) => {
   switch (movement._tag) {

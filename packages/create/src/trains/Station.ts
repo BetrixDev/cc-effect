@@ -6,7 +6,7 @@ import { createKind } from "../internal/call.ts";
 import type { CreateDevice } from "../internal/call.ts";
 import { decodeSchedule, encodeSchedule } from "../internal/schedule.ts";
 import type { CreateFailure } from "../types/errors.ts";
-import type { ReadSchedule, TrainSchedule } from "./TrainSchedule.ts";
+import type { ReadSchedule, TrainSchedule } from "./schedule/TrainSchedule.ts";
 
 /**
  * Whether a train can get to a station, and how far it is. `CannotReach`: a station matches, but

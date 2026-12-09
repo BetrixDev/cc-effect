@@ -19,6 +19,26 @@ export interface TrainSchedule {
   readonly cyclic: boolean;
 }
 
+type Stops = ReadonlyArray<ScheduleEntry | ReadonlyArray<ScheduleEntry>>;
+
+const entries = (stops: Stops): ReadonlyArray<ScheduleEntry> =>
+  stops
+    .flatMap((stop) => ("instruction" in stop ? [stop] : stop))
+    .map(({ instruction, conditions }) =>
+      conditions === undefined ? { instruction } : { instruction, conditions },
+    );
+
+/**
+ * Builds a schedule from `Stop`s, in order. A stop can also be an array of stops, to share a run of
+ * them between schedules.
+ */
+export const TrainSchedule = {
+  /** Starts over after the last stop. */
+  loop: (...stops: Stops): TrainSchedule => ({ cyclic: true, entries: entries(stops) }),
+  /** Stops after the last stop. */
+  once: (...stops: Stops): TrainSchedule => ({ cyclic: false, entries: entries(stops) }),
+};
+
 /** A schedule as read from a train: every entry's conditions, and Create's own table as `raw`. */
 export interface ReadSchedule extends TrainSchedule {
   readonly entries: ReadonlyArray<

@@ -118,38 +118,34 @@ export const packageEvents = (
 ): Stream.Stream<PackageEvent> =>
   Stream.mergeAll(
     names.map((name) =>
-      device
-        .events(name)
-        .pipe(
-          Stream.flatMap(([box]) =>
-            Stream.fromIterable(
-              Option.toArray(
-                Option.map(packageOf(device.name, box), (pkg): PackageEvent => ({
-                  _tag: tags[name],
-                  package: pkg,
-                })),
-              ),
+      device.events(name).pipe(
+        Stream.flatMap(([box]) =>
+          Stream.fromIterable(
+            Option.toArray(
+              Option.map(packageOf(device.name, box), (pkg): PackageEvent => ({
+                _tag: tags[name],
+                package: pkg,
+              })),
             ),
           ),
         ),
+      ),
     ),
     { concurrency: "unbounded" },
   );
 
 /** A repackager's `package_repackaged` events. */
 export const repackagedEvents = (device: CreateDevice): Stream.Stream<PackageEvent> =>
-  device
-    .events("package_repackaged")
-    .pipe(
-      Stream.flatMap(([box, count]) =>
-        Stream.fromIterable(
-          Option.toArray(
-            Option.map(packageOf(device.name, box), (pkg): PackageEvent => ({
-              _tag: "Repackaged",
-              package: pkg,
-              count: typeof count === "number" ? count : 0,
-            })),
-          ),
+  device.events("package_repackaged").pipe(
+    Stream.flatMap(([box, count]) =>
+      Stream.fromIterable(
+        Option.toArray(
+          Option.map(packageOf(device.name, box), (pkg): PackageEvent => ({
+            _tag: "Repackaged",
+            package: pkg,
+            count: typeof count === "number" ? count : 0,
+          })),
         ),
       ),
-    );
+    ),
+  );

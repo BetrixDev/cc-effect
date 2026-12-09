@@ -1,7 +1,7 @@
 import { Lua } from "@cc-effect/cc";
 import * as Option from "effect/Option";
-import type { Comparison, Condition, Instruction, TimeUnit } from "../trains/schedule.ts";
-import type { ReadSchedule, ScheduleEntry, TrainSchedule } from "../trains/TrainSchedule.ts";
+import type { Comparison, Condition, Instruction, TimeUnit } from "../trains/schedule/schedule.ts";
+import type { ReadSchedule, ScheduleEntry, TrainSchedule } from "../trains/schedule/TrainSchedule.ts";
 import type { LuaArgument } from "./call.ts";
 
 const timeUnits: ReadonlyArray<TimeUnit> = ["ticks", "seconds", "minutes"];

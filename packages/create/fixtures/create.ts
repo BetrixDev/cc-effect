@@ -1,7 +1,6 @@
 import { CcRuntime, Peripheral } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import {
   SequencedGearshift,
@@ -11,7 +10,8 @@ import {
   Station,
   Stressometer,
 } from "../src/index.ts";
-import type { Condition, TrainSchedule } from "../src/index.ts";
+import { Stop, TrainSchedule, Wait } from "../src/index.ts";
+import type { Condition } from "../src/index.ts";
 import { done, some, trace } from "./trace.ts";
 
 const showCondition = (condition: Condition) => {
@@ -32,42 +32,19 @@ const showCondition = (condition: Condition) => {
   }
 };
 
-const schedule: TrainSchedule = {
-  cyclic: true,
-  entries: [
-    {
-      instruction: { _tag: "Destination", station: "Central*" },
-      conditions: [
-        [
-          { _tag: "Delay", value: 10, unit: "seconds" },
-          {
-            _tag: "ItemThreshold",
-            item: Option.some("minecraft:iron_ingot"),
-            comparison: ">",
-            threshold: 64,
-            measure: "stacks",
-          },
-        ],
-        [{ _tag: "TimeOfDay", hour: 8, minute: 30, every: 12_000 }],
-      ],
-    },
-    { instruction: { _tag: "Throttle", percent: 50 } },
-    {
-      instruction: { _tag: "Destination", station: "Mine" },
-      conditions: [
-        [
-          {
-            _tag: "RedstoneLink",
-            frequency: [Option.some("minecraft:redstone"), Option.none()],
-            powered: false,
-          },
-          { _tag: "PlayerCount", count: 1, exact: true },
-          { _tag: "Powered" },
-        ],
-      ],
-    },
-  ],
-};
+const schedule = TrainSchedule.loop(
+  Stop.at("Central*").until(
+    Wait.seconds(10)
+      .and(Wait.items(">", 64, "stacks", "minecraft:iron_ingot"))
+      .or(Wait.timeOfDay(8, 30, 12_000)),
+  ),
+  Stop.throttle(50),
+  Stop.at("Mine").until(
+    Wait.redstoneLink(["minecraft:redstone", false], false).and(Wait.players(1, true)).and(Wait.powered),
+  ),
+);
+
+const showWait = (wait: Wait) => wait.groups.map((group) => group.map(showCondition).join("&")).join("|");
 
 const kinetics = Effect.gen(function* () {
   const speedometer = yield* Peripheral.find(Speedometer);
@@ -105,6 +82,18 @@ const trains = Effect.gen(function* () {
   yield* trace("stationName", station.stationName, String);
 
   yield* trace("trainName", station.trainName, (name) => some(name, String));
+
+  yield* trace(
+    "wait",
+    Effect.succeed([
+      Wait.delay("90 seconds"),
+      Wait.idle("2 minutes"),
+      Wait.delay("1500 millis"),
+      Wait.powered.and(Wait.unloaded.or(Wait.players(2))),
+      Wait.powered.or(Wait.unloaded).and(Wait.players(2)),
+    ]),
+    (waits) => waits.map(showWait).join(" ; "),
+  );
 
   yield* trace("schedule before", station.schedule, (value) => some(value, () => "some"));
 

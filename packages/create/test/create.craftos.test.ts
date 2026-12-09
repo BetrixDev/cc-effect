@@ -73,6 +73,11 @@ describe.skipIf(!(await hasJdk()))("@cc-effect/create on a headless CC: Tweaked 
 
     traced("trainName").toBe("ok Express");
 
+    traced("wait").toBe(
+      "ok Delay(90 seconds) ; Idle(2 minutes) ; Delay(30 ticks) ; " +
+        "Powered&Unloaded|Powered&PlayerCount(2 false) ; Powered|Unloaded&PlayerCount(2 false)",
+    );
+
     traced("schedule before").toBe("ok none");
 
     traced("setSchedule").toBe("ok done");

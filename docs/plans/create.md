@@ -102,7 +102,12 @@ These decide how the API is shaped.
    `createKind`, which wraps the device so a thrown Create message becomes `CreateError`.
 2. **Typed schedules.** `Instruction` and `Condition` are tagged unions, encoded to the snake_case
    table Create reads (`internal/schedule.ts`) and decoded back; anything from another mod is
-   `Other { id, data }`, which round-trips. A read schedule keeps `raw` and `progress`.
+   `Other { id, data }`, which round-trips. A read schedule keeps `raw` and `progress`. Schedules
+   are built with `TrainSchedule.loop`/`once`, `Stop` and `Wait` (`trains/schedule/`): `Stop.at(...)
+   .until(a.and(b).or(c))`, `and` binding tighter, so a chain is already Create's OR-of-AND groups.
+   Only stops that can wait have `until`. Durations take `Duration.Input`, stored in the coarsest
+   exact unit. Chosen over a method chain and pipeable functions (2026-12-08). The builder is
+   named `TrainSchedule`, not `Schedule`, so it doesn't clash with `effect/Schedule`.
 3. **Errors: one `CreateError` with a typed `reason`** (`CreateReason` lists Create's messages word
    for word), like AP's `ApError`, not a tag per message. Range checks fail with
    `CreateInvalidArgument` before any call. "Nothing there" is an `Option` instead: no train
