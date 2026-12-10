@@ -1,6 +1,6 @@
 # cc-tweaked-effect
 
-Write [CC: Tweaked](https://tweaked.cc/) programs in TypeScript with [Effect](https://effect.website/), compile them to Lua, and hot-reload them onto in-game computers.
+Write [CC: Tweaked](https://tweaked.cc/) programs in TypeScript with [Effect](https://effect.website/)
 
 Documentation: [cc-effect.com](https://cc-effect.com)
 
