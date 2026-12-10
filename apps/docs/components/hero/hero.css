@@ -12,6 +12,9 @@
   --cc-lightblue: #99b2f2;
   --cc-purple: #b266e5;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* 0 is night, 1 is day: hero.tsx tweens it with the world's sunrise */
+  --day: 0;
+  --day-pct: calc(var(--day) * 100%);
 
   position: relative;
   height: max(100dvh, 38rem); /* short landscape phones scroll rather than crush the stage */
@@ -21,10 +24,23 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
-  color: #e8eaee;
+  color: color-mix(in oklab, #e8eaee, #14202e var(--day-pct));
   background:
     radial-gradient(ellipse 80% 45% at 50% 30%, rgb(74 51 63 / 0.35), transparent 70%),
     linear-gradient(to bottom, #0b0e1a, #0b0c0f 85%);
+}
+:root:not(.dark) .hb-hero {
+  --day: 1;
+}
+.hb-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--day);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 30%, rgb(255 230 194 / 0.45), transparent 70%),
+    linear-gradient(to bottom, #c4dcf2, #8cb4e2 85%);
 }
 
 /* ---------- headline ---------- */
@@ -36,7 +52,7 @@
   z-index: 2;
 }
 .hb-title {
-  text-shadow: 0 2px 24px rgb(4 5 9 / 0.6);
+  text-shadow: 0 2px 24px color-mix(in srgb, rgb(4 5 9 / 0.6), rgb(255 255 255 / 0.75) var(--day-pct));
   font-size: clamp(1.6rem, 2.6vh + 1.6vw, 3.4rem);
   line-height: 1.08;
   font-weight: 650;
@@ -63,6 +79,7 @@
   inset: 0;
   pointer-events: none;
   background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgb(4 5 9 / 0.55) 100%);
+  opacity: calc(1 - var(--day) * 0.7);
 }
 .hb-overlay {
   position: absolute;
@@ -156,9 +173,9 @@
   padding: 0 1rem clamp(1rem, 3.5vh, 2.25rem);
 }
 .hb-caption {
-  text-shadow: 0 1px 12px rgb(4 5 9 / 0.9);
+  text-shadow: 0 1px 12px color-mix(in srgb, rgb(4 5 9 / 0.9), rgb(255 255 255 / 0.85) var(--day-pct));
   min-height: 1.5em;
-  color: #c3c7d0;
+  color: color-mix(in oklab, #c3c7d0, #1f2a38 var(--day-pct));
   font-size: clamp(0.9rem, 0.5vh + 0.55vw, 1.05rem);
   text-align: center;
   text-wrap: balance;

@@ -1,11 +1,12 @@
 import { animate, stagger } from "animejs";
 import * as THREE from "three";
+import { Daylight } from "./environment/daylight";
 import { Environment } from "./environment/environment";
+import { Lighting } from "./lighting";
 import { boxMaterials, screenMaterial } from "./materials";
 import { MeNetwork } from "./me";
 import { chestKit } from "./models";
 import { finished } from "./runners";
-import { FOG, HAZE } from "./environment/sky";
 import { Dashboard, Terminal } from "./screens";
 import type { DashState } from "./screens";
 import { COMPUTERS, FOV, isStacked, shotFor, stationPoint } from "./stations";
@@ -46,7 +47,8 @@ export class World {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400);
-  private readonly sun = new THREE.DirectionalLight(0xff_d9_b8, 2.1);
+  private readonly lights = new Lighting(this.scene);
+  private readonly day = new Daylight(0);
   private readonly env = new Environment();
   private readonly cam: Shot = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
   private readonly screens = new Map<ComputerId, THREE.MeshBasicMaterial>();
@@ -79,13 +81,9 @@ export class World {
 
     this.renderer.toneMapping = THREE.NeutralToneMapping;
 
-    this.scene.fog = new THREE.Fog(HAZE, FOG.near, FOG.far);
+    this.scene.fog = this.lights.fog;
 
-    this.disposables.push(this.boxGeo);
-
-    this.addLights();
-
-    this.disposables.push(this.env);
+    this.disposables.push(this.boxGeo, this.env);
 
     this.scene.add(this.env.group);
 
@@ -99,35 +97,9 @@ export class World {
 
     this.addAntennas();
 
+    this.setDaylight(0);
+
     this.raf = requestAnimationFrame(this.tick);
-  }
-
-  private addLights() {
-    this.scene.add(new THREE.HemisphereLight(0xb4_c2_f0, 0x2a_22_1e, 1.05));
-
-    const rim = new THREE.DirectionalLight(0x7d_95_ff, 0.7);
-
-    rim.position.set(6, 4, -9);
-
-    this.scene.add(rim);
-
-    this.sun.castShadow = true;
-
-    this.sun.shadow.mapSize.set(2048, 2048);
-
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.02;
-
-    const sc = this.sun.shadow.camera;
-
-    sc.left = -7;
-    sc.right = 7;
-    sc.top = 7;
-    sc.bottom = -7;
-    sc.near = 0.5;
-    sc.far = 40;
-
-    this.scene.add(this.sun, this.sun.target);
   }
 
   private block(materials: Array<THREE.Material>, at: THREE.Vector3) {
@@ -165,6 +137,8 @@ export class World {
 
       glow.position.copy(pos).add(v(0, 0.1, 0.9));
 
+      this.lights.addGlow(glow);
+
       this.scene.add(screen, glow);
 
       this.disposables.push(mat, term.texture);
@@ -198,6 +172,8 @@ export class World {
     const glow = new THREE.PointLight(0xf3_e9_b0, 1.4, 4.5, 2);
 
     glow.position.copy(stationPoint("ui", v(2, 0.5, 1.4)));
+
+    this.lights.addGlow(glow);
 
     this.scene.add(screen, glow);
 
@@ -331,6 +307,18 @@ export class World {
     });
   }
 
+  /**
+   * Light the world for a time of day: 0 is night, 1 is day, and in between the sun rises from
+   * below the clouds as the moon and stars fade. Tween it for a sunrise.
+   */
+  setDaylight(d: number) {
+    this.day.set(d);
+
+    this.lights.setDaylight(this.day);
+
+    this.env.setDaylight(this.day);
+  }
+
   /** Brief screen flicker, like a reboot. */
   flicker(id: ComputerId) {
     const mat = this.screens.get(id);
@@ -461,9 +449,7 @@ export class World {
 
     this.env.update(t, this.camera.position);
 
-    this.sun.position.copy(this.cam.target).add(v(-4, 9, 6));
-
-    this.sun.target.position.copy(this.cam.target);
+    this.lights.follow(this.cam.target);
 
     this.renderer.render(this.scene, this.camera);
   };

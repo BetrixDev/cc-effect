@@ -164,7 +164,10 @@ export const foliage = (
   return sway;
 };
 
-/** A sea of soft, blocky cloud far below the islands. Call the result with seconds to drift it. */
+/**
+ * A sea of soft, blocky cloud far below the islands. Call `drift` with seconds to move it; tint
+ * it through `material`.
+ */
 export const cloudSea = (kit: Kit) => {
   const rand = seededRandom(31);
   const puffs: Array<Placement & { readonly size: THREE.Vector3 }> = [];
@@ -203,12 +206,12 @@ export const cloudSea = (kit: Kit) => {
 
   mesh.frustumCulled = false;
 
-  return (t: number) => {
-    const drift = t * 0.22;
+  const drift = (t: number) => {
+    const offset = t * 0.22;
 
     for (const [i, { at, size }] of puffs.entries()) {
       dummy.position.set(
-        ((((at.x - CLOUD_SPAN.min + drift) % span) + span) % span) + CLOUD_SPAN.min,
+        ((((at.x - CLOUD_SPAN.min + offset) % span) + span) % span) + CLOUD_SPAN.min,
         at.y,
         at.z,
       );
@@ -222,4 +225,6 @@ export const cloudSea = (kit: Kit) => {
 
     mesh.instanceMatrix.needsUpdate = true;
   };
+
+  return { drift, material: mat };
 };

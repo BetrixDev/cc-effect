@@ -2,7 +2,7 @@
 
 import { animate, utils } from "animejs";
 import type { JSAnimation } from "animejs";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./hero.css";
 import { icons } from "./icons";
 import { PROGRAMS, tokens } from "./programs";
@@ -53,6 +53,25 @@ const SCENES: ReadonlyArray<Scene> = [
 
 const DWELL_MS = 20_000;
 
+const SUNRISE_MS = 2600;
+
+const watchTheme = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange);
+
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+  return () => {
+    observer.disconnect();
+  };
+};
+
+const useThemeDaylight = () =>
+  useSyncExternalStore(
+    watchTheme,
+    () => (document.documentElement.classList.contains("dark") ? 0 : 1),
+    () => null,
+  );
+
 /**
  * The docs homepage hero: a three.js world of CC: Tweaked computers, one scene per feature, with a
  * hotbar that flies the camera between them.
@@ -63,6 +82,10 @@ export function Hero() {
   const [barHover, setBarHover] = useState(false);
   const [shown, setShown] = useState<StationId>(SCENES[0].id);
 
+  const target = useThemeDaylight();
+  const daylight = useRef<{ d: number } | null>(null);
+
+  const heroRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -107,6 +130,10 @@ export function Hero() {
       worldRef.current = created;
 
       fit();
+
+      if (daylight.current !== null) {
+        created.setDaylight(daylight.current.d);
+      }
 
       observer = new ResizeObserver(fit);
 
@@ -181,6 +208,43 @@ export function Hero() {
     };
   }, [active]);
 
+  useEffect(() => {
+    if (target === null) {
+      return;
+    }
+
+    const apply = (d: number) => {
+      heroRef.current?.style.setProperty("--day", d.toFixed(4));
+
+      worldRef.current?.setDaylight(d);
+    };
+
+    const state = daylight.current;
+
+    if (
+      state === null ||
+      state.d === target ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      daylight.current = { d: target };
+
+      apply(target);
+
+      return;
+    }
+
+    const sunrise = animate(state, {
+      d: target,
+      duration: SUNRISE_MS * Math.abs(target - state.d),
+      ease: "inOutSine",
+      onUpdate: () => apply(state.d),
+    });
+
+    return () => {
+      sunrise.pause();
+    };
+  }, [target]);
+
   const go = useCallback((index: number, byUser: boolean) => {
     if (index < 0 || index >= SCENES.length) {
       return;
@@ -252,7 +316,7 @@ export function Hero() {
   const program = PROGRAMS[shown];
 
   return (
-    <section className="hb-hero">
+    <section className="hb-hero" ref={heroRef}>
       <canvas className="hb-canvas" ref={canvasRef} aria-hidden />
       <div className="hb-vignette" aria-hidden />
       <header className="hb-head">

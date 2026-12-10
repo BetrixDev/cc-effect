@@ -75,16 +75,16 @@ export const lantern = (
   return { light, halo, phase: i * 2.3 };
 };
 
-/** Flicker every lantern; `t` is in seconds. */
-export const flickerFlames = (flames: ReadonlyArray<Flame>, t: number) => {
+/** Flicker every lantern; `t` is in seconds, and `level` dims them by day (1 at night). */
+export const flickerFlames = (flames: ReadonlyArray<Flame>, t: number, level: number) => {
   for (const { light, halo, phase } of flames) {
     const f =
       Math.sin(t * 7.3 + phase) * 0.5 +
       Math.sin(t * 12.9 + phase * 2) * 0.3 +
       Math.sin(t * 2.1 + phase) * 0.2;
 
-    light.intensity = 2.8 * (0.9 + f * 0.1);
+    light.intensity = 2.8 * (0.9 + f * 0.1) * level;
 
-    halo.material.opacity = 0.3 + f * 0.04;
+    halo.material.opacity = (0.3 + f * 0.04) * level;
   }
 };

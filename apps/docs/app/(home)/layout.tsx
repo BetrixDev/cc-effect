@@ -13,7 +13,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
   const base = baseOptions();
 
   return (
-    <HomeLayout {...base} links={links} nav={{ ...base.nav, transparentMode: "always" }} className="dark">
+    <HomeLayout {...base} links={links} nav={{ ...base.nav, transparentMode: "always" }}>
       {children}
     </HomeLayout>
   );
