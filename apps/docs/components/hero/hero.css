@@ -132,7 +132,7 @@
   min-width: 100%;
 }
 
-/* portrait or narrow (matches isStacked in stations.ts): panel above the computer, capped so the
+/* portrait or narrow (matches isStacked in layout.ts): panel above the computer, capped so the
    scene below stays visible; scroll for the rest */
 @container (aspect-ratio < 1) or (width < 40rem) {
   .hb-panel-pos {

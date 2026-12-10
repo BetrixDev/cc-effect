@@ -2,6 +2,7 @@ import { animate, stagger } from "animejs";
 import * as THREE from "three";
 import { Daylight } from "./environment/daylight";
 import { Environment } from "./environment/environment";
+import { isStacked } from "./layout";
 import { Lighting } from "./lighting";
 import { boxMaterials, screenMaterial } from "./materials";
 import { MeNetwork } from "./me";
@@ -9,7 +10,7 @@ import { chestKit } from "./models";
 import { finished } from "./runners";
 import { Dashboard, Terminal } from "./screens";
 import type { DashState } from "./screens";
-import { COMPUTERS, FOV, isStacked, shotFor, stationPoint } from "./stations";
+import { COMPUTERS, FOV, shotFor, stationPoint } from "./stations";
 import type { ComputerId, StationId } from "./stations";
 import { computerFaces, MONITOR_FRAME, monitorFaces, SCREEN_WELL } from "./textures";
 
