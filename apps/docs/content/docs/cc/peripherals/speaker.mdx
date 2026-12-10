@@ -1,0 +1,50 @@
+---
+title: Speaker
+description: Play note block notes, game sounds and raw audio through a speaker.
+---
+
+A Speaker plays note block notes, any of the game's sounds, and audio a program generates.
+
+```ts
+import { CcRuntime, Peripheral, Speaker } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const speaker = yield* Peripheral.find(Speaker);
+
+  for (const pitch of [12, 14, 16, 17, 19]) {
+    yield* speaker.playNote({ instrument: "bell", pitch });
+
+    yield* Effect.sleep("250 millis");
+  }
+
+  yield* speaker.playSound({ name: "minecraft:entity.cat.ambient" });
+});
+
+CcRuntime.runMain(program);
+```
+
+## Notes
+
+`playNote` takes a note block instrument (`"harp"`, `"bell"`, `"bit"`, `"pling"`, ...), a `pitch` in semitones from 0 to 24 (12 if not given), and a `volume` from 0 to 3 (1 if not given).
+
+A speaker plays at most 8 notes per game tick. Past that, `playNote` fails with `SpeakerBusy`; wait a tick and try again.
+
+## Sounds
+
+`playSound` plays a sound by its id, with `volume` from 0 to 3 and `pitch` from 0.5 to 2 (both 1 if not given). It fails with `SpeakerBusy` if the speaker already played something this tick.
+
+## Audio
+
+`playAudio` takes samples from -128 to 127 at 48 kHz (at most 128 × 1024 per call). It waits while the speaker's buffer is full and completes once the speaker has taken them. `play` does the same for each chunk of a `Stream`:
+
+```ts
+const tone: Array<number> = [];
+
+for (let i = 0; i < 48_000; i++) {
+  tone.push(Math.round(Math.sin((i * 440 * 2 * Math.PI) / 48_000) * 100)); // one second at 440 Hz
+}
+
+yield* speaker.play(Stream.make(tone.slice(0, 24_000), tone.slice(24_000)));
+yield* speaker.stop; // stops and clears the buffer
+```

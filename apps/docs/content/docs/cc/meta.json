@@ -3,5 +3,5 @@
   "description": "Runtime & peripherals",
   "icon": "Box",
   "root": true,
-  "pages": ["peripherals"]
+  "pages": ["index", "peripherals", "files"]
 }

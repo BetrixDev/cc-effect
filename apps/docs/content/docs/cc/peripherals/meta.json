@@ -1,4 +1,4 @@
 {
   "title": "Peripherals",
-  "pages": ["..."]
+  "pages": ["index", "modem", "monitor", "storage", "redstone", "speaker", "other"]
 }

@@ -1,0 +1,99 @@
+---
+title: Core
+description: "Run an Effect program on a CC computer: the runtime, the screen, logging and CC events."
+---
+
+A CC: Tweaked computer runs one program, waits on events, and draws on a text screen. `@cc-effect/cc` runs an Effect program there: Ctrl+T interrupts it so finalizers run, logs go to the screen, and every peripheral is a typed handle.
+
+```ts
+import { CcRuntime, Term } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const screen = yield* Term.Term;
+
+  yield* screen.clear;
+
+  yield* screen.print("Hello from Effect on CC!").pipe(screen.withColours({ text: "yellow" }));
+
+  for (let tick = 1; tick <= 5; tick++) {
+    yield* Effect.sleep("1 second");
+
+    yield* Effect.log(`tick ${tick}`);
+  }
+});
+
+CcRuntime.runMain(program);
+```
+
+Every cc-effect project depends on `@cc-effect/cc` already; `bun create cc-effect` adds it.
+
+## Running a program
+
+`CcRuntime.runMain` runs your program's main `Effect`. Give it the layers your program needs as `{ layer }`; a service that nothing provides is a type error at this line, not a crash in the world:
+
+```ts
+CcRuntime.runMain(program, { layer: Layer.mergeAll(Network.layer(), Turtle.layer) });
+```
+
+Ctrl+T interrupts the program: finalizers run, then the computer prints `Terminated`, as CC does. If the program (or a layer) fails, the error is logged and the exit code printed.
+
+## The screen
+
+`Term.Term` is the screen the program writes to, the computer's own unless you provide another:
+
+```ts
+const screen = yield* Term.Term;
+
+yield* screen.clear; // also moves the cursor to 1, 1
+yield* screen.setCursorPos(1, 3);
+yield* screen.write("no newline");
+yield* screen.print("wraps, then a newline");
+
+const { width, height } = yield* screen.size;
+```
+
+`withColours` sets the text and background colours while an effect runs, then puts the old ones back. Colours are CC's names: `"lightBlue"`, `"grey"`, `"lime"`.
+
+```ts
+yield* screen.print("Low fuel").pipe(screen.withColours({ text: "red", background: "black" }));
+```
+
+To draw the same code on a monitor, provide [`monitorTerm`](/docs/cc/peripherals/monitor#as-the-screen). For buttons, meters and layout, see [UI](/docs/ui).
+
+## Logging
+
+`Effect.log` and its levels write a line to the screen, the level in colour:
+
+```
+12:34:56 INFO tick 1
+12:34:57 ERROR OutOfFuel: direction=up moved=0
+```
+
+A failure is logged as one line per error: its tag, then its fields. During `cc-effect dev`, logs also reach your terminal, with stack traces.
+
+## CC events
+
+Handles give you their events as streams (`monitor.touches`, `modem.messages(7)`). For any other CC event, `Events.stream(name)` is a `Stream` of `[name, ...params]`, as `os.pullEvent` returns them:
+
+```ts
+import { CcRuntime, Events } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Events.stream("char").pipe(Stream.runForEach(([, key]) => Effect.log(`typed ${String(key)}`)));
+
+CcRuntime.runMain(program);
+```
+
+Every stream on the same event gets every event, so several fibers can listen at once.
+
+## Calling CC directly
+
+Some CC functions wait for an event inside (`sleep`, `http.get`, an inventory's methods). Calling one straight from `Effect.gen` stops the program, because the generator can't wait on CC's behalf. Wrap it in `Raw.call`, which runs it in its own coroutine while other fibers carry on:
+
+```ts
+const slots = yield* Raw.call(() => peripheral.call("left", "list")); // RawCallError if it throws
+```
+
+Calls that don't wait (`fs`, `os.getComputerID()`, `textutils`) are fine either way. Every handle in this library goes through `Raw.call` already.

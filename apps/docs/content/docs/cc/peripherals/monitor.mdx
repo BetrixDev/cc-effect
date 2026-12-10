@@ -1,0 +1,66 @@
+---
+title: Monitor
+description: Draw on a monitor, change its text scale, and react to touches.
+---
+
+A Monitor is a screen that a computer draws on. Placed side by side, monitors join into one larger screen. Only an Advanced Monitor shows colour and can be touched (right-clicked).
+
+```ts
+import { CcRuntime, Monitor, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const monitor = yield* Peripheral.find(Monitor);
+
+  yield* monitor.setTextScale(2);
+
+  yield* monitor.term.clear;
+
+  yield* monitor.term.print("Touch me");
+
+  yield* monitor.touches.pipe(Stream.runForEach(({ x, y }) => monitor.term.print(`touched ${x}, ${y}`)));
+});
+
+CcRuntime.runMain(program);
+```
+
+For buttons and layout rather than lines of text, see [UI](/docs/ui), which draws on a monitor with one option.
+
+## Drawing
+
+`monitor.term` is a [`Term`](/docs/cc#the-screen), like the computer's screen: `clear`, `print`, `write`, `setCursorPos`, `size` and `withColours`.
+
+## Text scale
+
+```ts
+yield* monitor.setTextScale(0.5); // 0.5 to 5, in steps of 0.5
+const scale = yield* monitor.textScale;
+```
+
+A smaller scale fits more characters on the same blocks. Changing it changes the monitor's size in characters, so read `term.size` again after.
+
+## As the screen
+
+`monitorTerm` provides a monitor as the `Term` service, cleared and at the text scale you give (1 if not). Code that writes to `Term.Term` draws there, and logs stay on the computer:
+
+```ts
+import { CcRuntime, Term, monitorTerm } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const board = Effect.gen(function* () {
+  const screen = yield* Term.Term;
+
+  yield* screen.print("Storage: online").pipe(screen.withColours({ text: "lime" }));
+});
+
+CcRuntime.runMain(board.pipe(Effect.provide(monitorTerm({ textScale: 0.5 }))));
+```
+
+`monitorTerm({ name: "monitor_2" })` picks one by name; without a name it takes the first, or fails with `PeripheralNotFound`.
+
+## Touches and resizes
+
+`touches` is a `Stream` of `{ x, y }`, in characters from 1, 1. `resizes` gives the new `{ width, height }` each time the monitor changes size: a new text scale, or a monitor block added or broken.
+
+Touch events are queued for every computer attached to the monitor, so two computers sharing one monitor both hear each touch.

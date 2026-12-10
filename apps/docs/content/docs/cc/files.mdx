@@ -1,0 +1,41 @@
+---
+title: Files
+description: Save text and values on the computer's disk so they survive reboots and chunk unloads.
+---
+
+A computer has its own disk, and its files survive reboots, chunk unloads and server restarts. A program loses everything else, so anything it must remember goes in a file.
+
+```ts
+import { CcRuntime, Files, Lua } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+
+const program = Effect.gen(function* () {
+  const saved = yield* Files.readValue("/data/state"); // Option<LuaValue>
+  const boots = saved.pipe(Option.flatMap(Lua.field("boots", Lua.number)), Option.getOrElse(() => 0));
+
+  yield* Files.writeValue("/data/state", { boots: boots + 1 });
+
+  yield* Effect.log(`boot number ${boots + 1}`);
+});
+
+CcRuntime.runMain(program);
+```
+
+## Text
+
+```ts
+const notes = yield* Files.readText("/notes.txt"); // Option<string>: None if there's no file
+yield* Files.writeText("/notes.txt", "hello"); // replaces it, making the directory if needed
+yield* Files.remove("/notes.txt"); // nothing happens if there's none
+```
+
+A write goes to `<path>.new` first and then replaces the file, so a reboot in the middle leaves the old file or the new one, never half of each. `readText` recovers the new one if the reboot came between the two steps.
+
+## Values
+
+`writeValue` saves tables of strings, numbers and booleans as a Lua table you can read in the editor. `readValue` gives it back as a `LuaValue`, or `None` if there's no file or it doesn't parse. Check its shape with the `Lua` decoders, as the program above does, since the file may be from an older version of your program or edited by hand.
+
+## Errors
+
+Every call can fail with `FileError`: its `operation` (`"read"`, `"write"` or `"remove"`), the `path`, and CC's `message`, such as running out of space. A computer's disk holds 1 MB by default.
