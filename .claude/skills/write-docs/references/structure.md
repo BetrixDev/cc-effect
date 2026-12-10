@@ -7,23 +7,27 @@ Fumadocs pages it links before changing anything beyond content.
 ## Sidebar: meta.json
 
 Each folder under `apps/docs/content/docs/` has a `meta.json`. The root
-`meta.json` lists the sections (tabs) in order:
+`meta.json` lists the tabs in order. Keep them few: Core, one per mod
+integration, then Programs.
 
 ```json
-{ "pages": ["getting-started", "cc", "turtles", "advanced-peripherals", "programs"] }
+{ "pages": ["cc", "advanced-peripherals", "create", "programs"] }
 ```
 
-A section's `meta.json` makes it a tab:
+A tab's `meta.json` has `"root": true`:
 
 ```json
 {
-  "title": "Turtle",
-  "description": "Moves, pose & GPS",
-  "icon": "Bot",
+  "title": "Core",
+  "description": "Setup, runtime, turtles & UI",
+  "icon": "Box",
   "root": true,
-  "pages": ["index", "pose", "testing"]
+  "pages": ["getting-started", "index", "peripherals", "files", "turtles", "ui"]
 }
 ```
+
+A section inside a tab (`cc/turtles/`) has a `meta.json` with only its
+`title` and `pages`.
 
 Rules:
 
@@ -33,16 +37,16 @@ Rules:
   `meta.json` with its `title` and `pages`; `"..."` takes the rest
   alphabetically.
 - **Name a section by what sets it apart.** The tab `description` is a few
-  words a reader scans: "Moves, pose & GPS", "Ready-made for your world".
+  words a reader scans: "AP blocks & upgrades", "Ready-made for your world".
 - **Icons are lucide names in PascalCase** (`Rocket`, `Box`, `Bot`, `Cpu`,
   `Package`), resolved by `lucideIconsPlugin` in `lib/source.ts`. Check the
   name exists in `lucide-react` before using it.
 - **No orphans.** Every `.mdx` is listed in its folder's `pages` (or reached by
   `"..."`). A file missing from `pages` doesn't show in the sidebar.
 - **Keep URLs stable.** A page's URL is its path under `content/docs`
-  (`/docs/turtles/pose`). When a page moves or is removed, add a redirect to
-  `redirects()` in `apps/docs/next.config.ts`, the way `/docs/peripherals/*`
-  points at `/docs/cc/peripherals/*`.
+  (`/docs/cc/turtles/pose`). When a page moves or is removed, add a redirect to
+  `redirects()` in `apps/docs/next.config.ts`, the way `/docs/turtles/*`
+  points at `/docs/cc/turtles/*`.
 
 ## Front matter
 

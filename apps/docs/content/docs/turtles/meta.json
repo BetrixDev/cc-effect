@@ -1,7 +1,0 @@
-{
-  "title": "Turtle",
-  "description": "Moves, pose & GPS",
-  "icon": "Bot",
-  "root": true,
-  "pages": ["index", "pose", "testing"]
-}

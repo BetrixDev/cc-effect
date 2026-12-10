@@ -16,12 +16,14 @@ The arguments name the pages or sections (`turtles`, `advanced-peripherals
 geo-scanner`, `programs storage-brain`, …). You own the pages, the `meta.json`
 files, the build and the commits. Docs live in `apps/docs/content/docs/`:
 
-| Section (tab)        | Folder                           | Reader                              |
+| Tab                  | Folder                           | Reader                              |
 | -------------------- | -------------------------------- | ----------------------------------- |
-| Getting Started      | `getting-started/`               | a developer with an empty directory |
-| Core                 | `cc/`                            | a developer using `@cc-effect/cc`   |
-| Turtle               | `turtles/`                       | a developer using `@cc-effect/turtle` |
+| Core                 | `cc/getting-started/`            | a developer with an empty directory |
+|                      | `cc/` (runtime, peripherals, files) | a developer using `@cc-effect/cc` |
+|                      | `cc/turtles/`                    | a developer using `@cc-effect/turtle` |
+|                      | `cc/ui/`                         | a developer using `@cc-effect/ui`   |
 | Advanced Peripherals | `advanced-peripherals/`          | a developer using `@cc-effect/advanced-peripherals` |
+| Create               | `create/`                        | a developer using `@cc-effect/create` |
 | Programs             | `programs/`                      | a **player** who will never read code |
 
 Developer pages and player pages are written differently. Read
@@ -29,15 +31,15 @@ Developer pages and player pages are written differently. Read
 
 **Exemplars.** Read these before writing. They are the bar:
 
-- `turtles/index.mdx`: a package hub. What the package makes of the game thing,
+- `cc/turtles/index.mdx`: a package hub. What the package makes of the game thing,
   one whole program, then the shared ideas (directions, slots, errors, fibers).
 - `advanced-peripherals/chat-box.mdx`: a peripheral page. One line on the block,
   a whole program, then one capability per `##`.
-- `turtles/pose.mdx`: a concept page that builds one idea at a time (where it
+- `cc/turtles/pose.mdx`: a concept page that builds one idea at a time (where it
   starts, surviving reboots, GPS, going places).
 - `advanced-peripherals/index.mdx`: a hub for many blocks, with a kind → block →
   page map and the errors, filters and events every page shares.
-- `getting-started/index.mdx`: a tutorial that shows the terminal the reader
+- `cc/getting-started/index.mdx`: a tutorial that shows the terminal the reader
   will see at each step.
 - `programs/storage-brain/`: player docs. Setup, commands, fixes. Nothing else.
 
@@ -136,6 +138,11 @@ something new.
   hub. A peripheral page shows its own block and links there. Move anything
   worth keeping to the shared page rather than deleting it. *(Alchemy:
   provider pages are about the provider.)*
+- **Few tabs: one per mod integration, plus Core and Programs.** Getting
+  Started, the runtime, Turtle and UI are sections of the Core tab, not tabs
+  of their own. A new first-party package goes under `cc/`; a package for
+  another mod (AP, Create) gets a tab. Moving a section means redirects in
+  `next.config.ts`.
 
 ## When you finish
 

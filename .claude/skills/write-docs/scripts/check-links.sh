@@ -2,7 +2,7 @@
 # Check that every internal link in the given .mdx files resolves: /docs/... to a
 # page under apps/docs/content/docs, /images/... to a file under apps/docs/public,
 # and #anchors to a heading on the target page. No build needed.
-# Usage: check-links.sh apps/docs/content/docs/turtles/*.mdx
+# Usage: check-links.sh apps/docs/content/docs/cc/turtles/*.mdx
 set -euo pipefail
 repo="$(git rev-parse --show-toplevel)"
 content="$repo/apps/docs/content/docs"
@@ -17,7 +17,7 @@ slugs() {
 page_file() {
   local p="${1#/docs}"
   p="${p%/}"
-  [ -z "$p" ] && p="/getting-started"
+  [ -z "$p" ] && p="/cc/getting-started"
   for f in "$content$p.mdx" "$content$p/index.mdx" "$content$p.md" "$content$p/index.md"; do
     [ -f "$f" ] && { echo "$f"; return 0; }
   done

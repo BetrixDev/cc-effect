@@ -1,7 +1,0 @@
-{
-  "title": "UI",
-  "description": "Screens & monitors",
-  "icon": "LayoutDashboard",
-  "root": true,
-  "pages": ["index", "layout"]
-}

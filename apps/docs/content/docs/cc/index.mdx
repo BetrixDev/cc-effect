@@ -1,5 +1,5 @@
 ---
-title: Core
+title: Runtime
 description: "Run an Effect program on a CC computer: the runtime, the screen, logging and CC events."
 ---
 
@@ -59,7 +59,7 @@ const { width, height } = yield* screen.size;
 yield* screen.print("Low fuel").pipe(screen.withColours({ text: "red", background: "black" }));
 ```
 
-To draw the same code on a monitor, provide [`monitorTerm`](/docs/cc/peripherals/monitor#as-the-screen). For buttons, meters and layout, see [UI](/docs/ui).
+To draw the same code on a monitor, provide [`monitorTerm`](/docs/cc/peripherals/monitor#as-the-screen). For buttons, meters and layout, see [UI](/docs/cc/ui).
 
 ## Logging
 
