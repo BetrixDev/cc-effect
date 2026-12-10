@@ -73,27 +73,6 @@ const dandelion: Rows = [
   ".......2........",
 ];
 
-const DUST = { r: rgb("#4a0d08"), R: rgb("#8c1d10"), Q: rgb("#d2321b") } satisfies Palette;
-
-const redstoneDust: Rows = [
-  "................",
-  "................",
-  "................",
-  "................",
-  "................",
-  "..r.......r.....",
-  ".r.rr.r..r.rr.r.",
-  "RRQRRQRRQRRQRRQR",
-  "RQRRQRRQRRQRRQRR",
-  "r.r..rr.r.r..r.r",
-  "......r.....r...",
-  "................",
-  "................",
-  "................",
-  "................",
-  "................",
-];
-
 const LANTERN = {
   k: rgb("#25262c"),
   i: rgb("#3c3e46"),
@@ -110,27 +89,16 @@ const lanternGlow: Rows = lanternSide.map((row) => row.replaceAll(/[kij]/g, "o")
 
 const lanternLid: Rows = ["jiiiij", "ikkkki", "ikooki", "ikooki", "ikkkki", "jiiiij"];
 
-const STICK = {
-  a: rgb("#3e2a14"),
-  b: rgb("#5e4021"),
-  c: rgb("#7a5630"),
-  r: rgb("#ff4a2a"),
-  R: rgb("#b8240f"),
-} satisfies Palette;
-
-/** Transparent sprites stood on or laid over blocks. */
+/** Transparent plant sprites stood on grass. */
 export const decalCanvases = () => ({
   shortGrass: draw(shortGrass, PLANT, 15, 0),
   cornflower: draw(cornflower, PLANT, 16, 0),
   dandelion: draw(dandelion, PLANT, 17, 0),
-  dust: draw(redstoneDust, DUST, 18, 0),
 });
 
-/** A lantern's side, the glowing part of its side, and its lid; a redstone torch's stick and flame. */
+/** A lantern's side, the glowing part of its side, and its lid. */
 export const fixtureCanvases = () => ({
   lanternSide: draw(lanternSide, LANTERN, 19, 0),
   lanternGlow: draw(lanternGlow, LANTERN, 20, 0),
   lanternLid: draw(lanternLid, LANTERN, 21, 0),
-  torchStick: draw(["bc", "cb", "bc", "cb", "bc", "cb", "ab", "ba"], STICK, 22, 0),
-  torchFlame: draw(["rR", "Rr"], STICK, 23, 0),
 });

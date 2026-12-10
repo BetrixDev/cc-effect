@@ -16,25 +16,12 @@ const hash = (x: number, y: number, seed: number) => {
 const grid = (w: number, h: number, pick: (x: number, y: number) => string): Rows =>
   Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => pick(x, y)).join(""));
 
-const overlay = (rows: Rows, cells: ReadonlyArray<readonly [x: number, y: number, ch: string]>) =>
-  rows.map((row, y) =>
-    row
-      .split("")
-      .map((ch, x) => cells.find(([cx, cy]) => cx === x && cy === y)?.[2] ?? ch)
-      .join(""),
-  );
-
 const STONE = {
   a: rgb("#4c4c51"),
   b: rgb("#5e5e63"),
   c: rgb("#6f6f74"),
   d: rgb("#808085"),
   e: rgb("#919197"),
-  x: rgb("#1d1d21"),
-  y: rgb("#34343a"),
-  p: rgb("#dcb595"),
-  q: rgb("#a87e62"),
-  r: rgb("#7d5844"),
 } satisfies Palette;
 
 const stone: Rows = [
@@ -55,32 +42,6 @@ const stone: Rows = [
   "cbccccccbbccccba",
   "ccccdcccccccccbc",
 ];
-
-const nugget = (x: number, y: number, light: string, dark: string) =>
-  [
-    [x, y, light],
-    [x + 1, y, light],
-    [x, y + 1, dark],
-    [x + 1, y + 1, light],
-    [x + 2, y + 1, dark],
-    [x + 1, y + 2, dark],
-  ] as const;
-
-const coalOre = overlay(stone, [
-  ...nugget(2, 2, "y", "x"),
-  ...nugget(9, 1, "y", "x"),
-  ...nugget(11, 8, "y", "x"),
-  ...nugget(3, 10, "y", "x"),
-  ...nugget(7, 12, "y", "x"),
-]);
-
-const ironOre = overlay(stone, [
-  ...nugget(3, 3, "p", "q"),
-  ...nugget(10, 2, "p", "r"),
-  ...nugget(6, 8, "p", "q"),
-  ...nugget(11, 11, "p", "r"),
-  ...nugget(2, 12, "q", "r"),
-]);
 
 const EARTH = {
   a: rgb("#3a2719"),
@@ -370,8 +331,6 @@ export const blockFaces = () => {
     grass: [side, side, draw(grassTop, EARTH, 1, 0), soil, side, side],
     dirt: all(soil),
     stone: all(draw(stone, STONE, 6, 0)),
-    coalOre: all(draw(coalOre, STONE, 7, 0)),
-    ironOre: all(draw(ironOre, STONE, 8, 0)),
     stoneBricks: all(draw(stoneBricks, BRICK, 9, 0)),
     smoothStone: all(draw(smoothStone, SMOOTH, 10, 0)),
     oakPlanks: all(draw(planks, PLANK, 11, 0)),

@@ -199,14 +199,6 @@
   background-size: 100% 100%;
   image-rendering: pixelated;
 }
-.hb-key {
-  position: absolute;
-  right: 3px;
-  bottom: 1px;
-  font-family: var(--mono);
-  font-size: 10px;
-  color: #6b7080;
-}
 .hb-sel {
   position: absolute;
   left: 2px;

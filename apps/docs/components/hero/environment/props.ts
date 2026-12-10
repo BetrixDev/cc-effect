@@ -1,15 +1,12 @@
 import * as THREE from "three";
 import { fixtureCanvases } from "./sprites";
 import type { Kit } from "./kit";
-import { stationPoint } from "../stations";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 const PX = 1 / 16;
 
 const LANTERN = 0xff_b0_62;
-
-const REDSTONE = [1, 2] as const;
 
 type Flame = { readonly light: THREE.PointLight; readonly halo: THREE.Sprite; readonly phase: number };
 
@@ -90,46 +87,4 @@ export const flickerFlames = (flames: ReadonlyArray<Flame>, t: number) => {
 
     halo.material.opacity = 0.3 + f * 0.04;
   }
-};
-
-/** Redstone dust running into the code computer's side from a redstone torch. Returns the cells it covers. */
-export const redstone = (kit: Kit, dustCanvas: HTMLCanvasElement) => {
-  const faces = fixtureCanvases();
-
-  const dust = kit.track(
-    new THREE.MeshBasicMaterial({
-      map: nearest(kit, dustCanvas),
-      transparent: true,
-      alphaTest: 0.3,
-      toneMapped: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    }),
-  );
-
-  const decal = new THREE.Mesh(kit.track(new THREE.PlaneGeometry(1, 1)), dust);
-
-  decal.rotation.x = -Math.PI / 2;
-
-  decal.position.copy(stationPoint("code", v(REDSTONE[0], -0.495, 0)));
-
-  const stick = kit.pixelMaterial(faces.torchStick);
-
-  const flame = kit.track(
-    new THREE.MeshBasicMaterial({ map: nearest(kit, faces.torchFlame), toneMapped: false }),
-  );
-
-  const torch = stationPoint("code", v(REDSTONE[1], -0.5, 0));
-  const halo = kit.halo(0xff_3a_20, 0.9, 0.5);
-
-  halo.position.copy(torch).add(v(0, 9 * PX, 0));
-
-  kit.group.add(
-    decal,
-    kit.part(stick, v(2 * PX, 8 * PX, 2 * PX), torch.clone().add(v(0, 4 * PX, 0))),
-    kit.part(flame, v(2 * PX, 2 * PX, 2 * PX), torch.clone().add(v(0, 9 * PX, 0))),
-    halo,
-  );
-
-  return REDSTONE.map((x) => stationPoint("code", v(x, -0.5, 0)));
 };

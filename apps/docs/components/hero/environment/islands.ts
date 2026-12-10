@@ -97,18 +97,6 @@ const key = (x: number, z: number) => `${x},${z}`;
 
 const inRange = (n: number, [lo, hi]: Cell) => n >= lo && n <= hi;
 
-const below = (k: number, roll: number): BlockKind => {
-  if (k < 3) {
-    return "dirt";
-  }
-
-  if (roll < 0.06) {
-    return "coalOre";
-  }
-
-  return roll < 0.09 ? "ironOre" : "stone";
-};
-
 /** Generate every island: its blocks, open grass for plants, and spots for trees and lanterns. */
 export const buildIslands = () => {
   const blocks: Array<Block> = [];
@@ -138,12 +126,12 @@ export const buildIslands = () => {
     }
 
     for (const { x, z, e } of cells.values()) {
-      const lump = rand() < 0.12 ? 2 : 0;
-      const depth = Math.max(2, Math.round((1 - e) ** 0.7 * spec.depth + rand() * 1.5) + lump);
+      const depth = Math.max(2, Math.round((1 - e) ** 0.7 * spec.depth + rand() * 1.5));
       const pad = onPad(x, z);
 
       for (let k = 0; k < depth; k++) {
-        const kind: BlockKind = k === 0 ? (pad ? spec.pad.kind : "grass") : below(k, rand());
+        const top: BlockKind = pad ? spec.pad.kind : "grass";
+        const kind: BlockKind = k === 0 ? top : k < 3 ? "dirt" : "stone";
         const shade = Math.max(0.3, 1 - k * 0.12) * (0.93 + rand() * 0.07);
 
         blocks.push({ kind, at: at(x, -1 - k, z), shade });

@@ -53,10 +53,6 @@ const SCENES: ReadonlyArray<Scene> = [
 
 const DWELL_MS = 20_000;
 
-const TYPING = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
-
-const isTyping = () => document.activeElement?.matches(TYPING) ?? false;
-
 /**
  * The docs homepage hero: a three.js world of CC: Tweaked computers, one scene per feature, with a
  * hotbar that flies the camera between them.
@@ -249,26 +245,6 @@ export function Hero() {
   }, [barHover, userDriven]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping()) {
-        return;
-      }
-
-      const n = Number(e.key);
-
-      if (n >= 1 && n <= SCENES.length) {
-        go(n - 1, true);
-      }
-    };
-
-    window.addEventListener("keydown", onKey);
-
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [go]);
-
-  useEffect(() => {
     codeRef.current?.scrollTo(0, 0);
   }, [shown]);
 
@@ -337,7 +313,6 @@ export function Hero() {
               onClick={() => go(i, true)}
             >
               <span className="hb-icon" style={{ backgroundImage: s.icon }} />
-              <span className="hb-key">{i + 1}</span>
             </button>
           ))}
           <div className="hb-sel" ref={selRef}>

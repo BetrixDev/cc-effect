@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 import { buildIslands } from "./islands";
 import { Kit } from "./kit";
-import { flickerFlames, lantern, lanternKit, redstone } from "./props";
+import { flickerFlames, lantern, lanternKit } from "./props";
 import { cloudSea, foliage, terrain, tree } from "./scenery";
 import { decalCanvases } from "./sprites";
 import { fireflies, skyDome } from "./sky";
@@ -28,16 +28,11 @@ export class Environment {
   constructor() {
     const islands = buildIslands();
     const decals = decalCanvases();
-    const clear = redstone(this.kit, decals.dust);
     const lanterns = lanternKit(this.kit);
 
     terrain(this.kit, [...islands.blocks, ...islands.trees.flatMap((at, i) => tree(at, i))]);
 
-    this.sway = foliage(
-      this.kit,
-      islands.surfaces.filter((s) => clear.every((c) => c.distanceTo(s.at) > 0.8)),
-      [decals.shortGrass, decals.cornflower, decals.dandelion],
-    );
+    this.sway = foliage(this.kit, islands.surfaces, [decals.shortGrass, decals.cornflower, decals.dandelion]);
 
     this.flames = islands.lanterns.map((at, i) => lantern(this.kit, lanterns, at, i));
   }
