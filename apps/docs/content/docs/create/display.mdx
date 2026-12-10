@@ -3,15 +3,28 @@ title: Display
 description: Display Links and Nixie Tubes.
 ---
 
+A Display Link writes text onto a Display Board, a sign, a lectern or Nixie Tubes. A Nixie Tube shows a few characters, or lights up like a train signal.
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { DisplayLink } from "@cc-effect/create";
+import * as Effect from "effect/Effect";
+import * as Schedule from "effect/Schedule";
+
+const program = Effect.gen(function* () {
+  const board = yield* Peripheral.find(DisplayLink);
+  const time = Effect.sync(() => textutils.formatTime(os.time(), true)); // the in-game time
+  const update = Effect.flatMap(time, (now) => board.show(["Central Station", now]));
+
+  yield* update.pipe(Effect.repeat(Schedule.spaced("5 seconds")));
+});
+
+CcRuntime.runMain(program);
+```
+
 ## Display Link
 
 A Display Link with a computer as its source shows what the computer writes on its target: a Display Board, a sign, a lectern, Nixie Tubes and the rest.
-
-```ts
-const board = yield* Peripheral.find(DisplayLink);
-
-yield* board.show(["Central", "Express: at platform"]);
-```
 
 `show(lines)` replaces the whole text, one line per row, and sends it to the target. For finer control there are `setCursor(x, y)` and `cursor` (from 1, like `term`), `write(text)`, `clearLine`, `clear`, and `update`, which sends what was written: nothing shows until it runs.
 

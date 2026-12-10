@@ -3,19 +3,36 @@ title: Logistics
 description: Stock Tickers, Packagers, Frogports and Postboxes, Redstone Requesters and Table Cloth shops.
 ---
 
+Create's logistics move items in packages. A Packager boxes up an inventory, Frogports and Postboxes send and receive boxes by address, and a Stock Ticker sees a whole network's stock and orders from it. Redstone Requesters and Table Cloth shops place orders too.
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { StockTicker } from "@cc-effect/create";
+import * as Effect from "effect/Effect";
+import * as Schedule from "effect/Schedule";
+
+const program = Effect.gen(function* () {
+  const ticker = yield* Peripheral.find(StockTicker);
+  const stock = yield* ticker.stock;
+  const iron = stock.find((item) => item.name === "minecraft:iron_ingot")?.count ?? 0;
+
+  if (iron >= 64) {
+    const sent = yield* ticker.request("Workshop", { name: "iron_ingot", limit: 64 });
+
+    yield* Effect.log(`sent ${sent} iron to Workshop`);
+  }
+}).pipe(Effect.repeat(Schedule.spaced("1 minute")));
+
+CcRuntime.runMain(program);
+```
+
 ## Stock Ticker
 
 ```ts
-import { Match, StockTicker } from "@cc-effect/create";
-
-const ticker = yield* Peripheral.find(StockTicker);
-
-const iron = (yield* ticker.stock).find((item) => item.name === "minecraft:iron_ingot");
-
-const sent = yield* ticker.request(
+yield* ticker.request(
   "Workshop",
   { name: "iron_ingot", limit: 64 },
-  { tags: ["minecraft:logs"], count: Match.atLeast(16), limit: 32 },
+  { tags: ["minecraft:logs"], count: Match.atLeast(16), limit: 32 }, // at most 32 of the logs it has 16 or more of
 );
 ```
 
@@ -27,7 +44,7 @@ const sent = yield* ticker.request(
 | `request(address, ...filters)` | Sends what matches any filter to `address`; how many items it sent |
 | `payments`, `payment(slot)`    | What its shops have taken                                          |
 
-A filter matches an item when every field given matches: `name` (without a namespace, `minecraft:` is assumed), `displayName`, `count` (how many the network holds), `tags` (all of them), and `fields` for any other field of CC's item detail. `limit` caps how many of the matching items are sent. `Match` builds comparisons for a field: `Match.glob("*_log")`, `Match.regex(...)`, `Match.atLeast(16)`, `Match.above`, `Match.below`, `Match.atMost`, `Match.not(...)`, `Match.any(...)` and `Match.all(...)`.
+A filter matches an item when every field given matches: `name` (without a namespace, `minecraft:` is assumed), `displayName`, `count` (how many the network holds), `tags` (all of them), and `fields` for any other field of CC's item detail. `limit` caps how many of the matching items are sent. `Match`, from `@cc-effect/create`, builds comparisons for a field: `Match.glob("*_log")`, `Match.regex(...)`, `Match.atLeast(16)`, `Match.above`, `Match.below`, `Match.atMost`, `Match.not(...)`, `Match.any(...)` and `Match.all(...)`.
 
 ## Packages
 

@@ -3,6 +3,8 @@ title: Trains
 description: Train Stations and their schedules, Train Signals and Train Observers.
 ---
 
+A Train Station is where trains stop, are assembled and get their schedules. A Train Signal guards a section of track, and a Train Observer sees trains pass.
+
 ## Station
 
 ```ts
@@ -47,11 +49,9 @@ Station names in `reach` and in schedules are globs: `*` matches anything. Calls
 
 ## Schedules
 
-A schedule is a list of stops, built with `TrainSchedule`, `Stop` and `Wait`:
+A schedule is a list of stops, built with `TrainSchedule`, `Stop` and `Wait` from `@cc-effect/create`:
 
 ```ts
-import { Stop, TrainSchedule, Wait } from "@cc-effect/create";
-
 const shuttle = TrainSchedule.loop(
   Stop.at("Mine*").until(Wait.items(">", 26, "stacks").and(Wait.seconds(10)).or(Wait.minutes(2))),
   Stop.throttle(50),

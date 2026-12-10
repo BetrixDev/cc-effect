@@ -56,9 +56,9 @@ For each snippet, open what it uses in `packages/<pkg>/src/` and confirm:
 
 ```sh
 cd apps/docs && bun run build
-.claude/skills/write-docs/scripts/check-links.sh apps/docs/content/docs/turtles/*.mdx
-.claude/skills/write-docs/scripts/screenshot.sh /docs/turtles/pose "$SCRATCH/pose.png"
-.claude/skills/write-docs/scripts/screenshot.sh /docs/turtles/pose "$SCRATCH/pose-phone.png" 500 1600
+.claude/skills/write-docs/scripts/check-links.sh apps/docs/content/docs/cc/turtles/*.mdx
+.claude/skills/write-docs/scripts/screenshot.sh /docs/cc/turtles/pose "$SCRATCH/pose.png"
+.claude/skills/write-docs/scripts/screenshot.sh /docs/cc/turtles/pose "$SCRATCH/pose-phone.png" 500 1600
 ```
 
 The screenshot script needs `bun run dev` running in `apps/docs`. 500px is

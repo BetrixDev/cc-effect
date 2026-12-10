@@ -141,6 +141,16 @@ const local = yield* modem.localName; // Option: this computer's name on the net
 
 Peripherals on the network are found by `Peripheral.find`, `findAll` and `wrap` like attached ones, so you rarely need `remoteNames` directly.
 
+## Finding where you are
+
+GPS hosts are computers with wireless modems that know their own positions. With at least four in range, `Gps.locate` works out where this computer is:
+
+```ts
+const { x, y, z } = yield* Gps.locate({ timeout: "3 seconds" }); // 2 seconds if not given
+```
+
+It fails with `NoGpsFix`: `reason: "no-modem"` without a wireless or ender modem attached, `"no-answer"` when fewer than four hosts answered in time or their answers disagreed. For turtles, [Pose](/docs/cc/turtles/pose) uses it to calibrate.
+
 ## Errors
 
 | Error                | When                                                                        |

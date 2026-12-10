@@ -42,7 +42,7 @@ or two short lines, then a snippet, all the way down. Let the code speak.
   the reader (a session command that works like a password). Never for a plain
   fact.
 - **End with where to go next** when there's a deeper page: "See [Pose and
-  navigation](/docs/turtles/pose)." A tutorial ends with `<Cards>`.
+  navigation](/docs/cc/turtles/pose)." A tutorial ends with `<Cards>`.
 
 ## Snippets
 

@@ -7,7 +7,10 @@ const config: NextConfig = {
   reactStrictMode: true,
   async redirects() {
     return [
-      { source: "/docs", destination: "/docs/getting-started", permanent: false },
+      { source: "/docs", destination: "/docs/cc/getting-started", permanent: false },
+      { source: "/docs/getting-started/:path*", destination: "/docs/cc/getting-started/:path*", permanent: true },
+      { source: "/docs/turtles/:path*", destination: "/docs/cc/turtles/:path*", permanent: true },
+      { source: "/docs/ui/:path*", destination: "/docs/cc/ui/:path*", permanent: true },
       { source: "/docs/peripherals/:path*", destination: "/docs/cc/peripherals/:path*", permanent: true },
     ];
   },

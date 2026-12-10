@@ -1,0 +1,124 @@
+---
+title: Peripherals
+description: "Find the blocks next to a computer or on its wired network, and use them as typed handles."
+---
+
+Blocks next to a computer, or on its wired network, are peripherals: a monitor, a chest, a modem. Each has a name: the side it touches (`"left"`, `"top"`), or a network name such as `minecraft:chest_0`, shown in chat when you right-click a wired modem to connect it. `@cc-effect/cc` turns each kind of block into a typed handle, and every call on it is an `Effect`.
+
+```ts
+import { CcRuntime, Inventory, Monitor, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const monitor = yield* Peripheral.find(Monitor);
+  const chests = yield* Peripheral.findAll(Inventory);
+
+  yield* monitor.term.clear;
+
+  yield* monitor.term.print(`${chests.length} inventories on the network`);
+});
+
+CcRuntime.runMain(program);
+```
+
+## Blocks and handles
+
+| Block                                            | Handle                      | Page                                                            |
+| ------------------------------------------------ | --------------------------- | --------------------------------------------------------------- |
+| Wired, Wireless and Ender Modem                  | `Modem`, `WiredModem`       | [Modem](/docs/cc/peripherals/modem)                             |
+| Monitor, Advanced Monitor                        | `Monitor`                   | [Monitor](/docs/cc/peripherals/monitor)                         |
+| Chests, barrels, furnaces, any mod's inventory   | `Inventory`                 | [Inventories, tanks and energy](/docs/cc/peripherals/storage)   |
+| Any mod's tanks and batteries                    | `FluidStorage`, `EnergyStorage` | [Inventories, tanks and energy](/docs/cc/peripherals/storage) |
+| Redstone Relay, and the computer's own sides     | `RedstoneRelay`, `Redstone.local` | [Redstone](/docs/cc/peripherals/redstone)                 |
+| Speaker                                          | `Speaker`                   | [Speaker](/docs/cc/peripherals/speaker)                         |
+| Disk Drive, Printer, Computer, Command Block     | `Drive`, `Printer`, `Computer`, `Command` | [Drives, printers and computers](/docs/cc/peripherals/other) |
+| Advanced Peripherals blocks                      | `ChatBox`, `MeBridge`, ...  | [Advanced Peripherals](/docs/advanced-peripherals)              |
+| Create blocks                                    | `Station`, `DisplayLink`, ... | [Create](/docs/create)                                        |
+
+## Finding one
+
+```ts
+const monitor = yield* Peripheral.find(Monitor); // the first one, or PeripheralNotFound
+const all = yield* Peripheral.findAll(Inventory); // every one, possibly none
+const left = yield* Peripheral.wrap(Speaker, "left"); // by side or network name
+const barrels = yield* Peripheral.findAll(Inventory, {
+  filter: (name) => name.startsWith("minecraft:barrel"), // only some names
+});
+```
+
+`wrap` fails with `PeripheralNotFound` when nothing is attached under that name, and `PeripheralTypeMismatch` when something else is.
+
+## As a service
+
+When the program should be told which block to use, make the kind a service. It's chosen once, when the program starts, and tests can provide a double:
+
+```ts
+import { CcRuntime, Inventory, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+class Input extends Peripheral.Service<Input>()("Input", Inventory) {}
+
+const program = Effect.gen(function* () {
+  const input = yield* Input;
+
+  yield* Effect.log(`${(yield* input.list).length} stacks waiting`);
+});
+
+CcRuntime.runMain(program, { layer: Input.layer({ name: "minecraft:barrel_0" }) }); // or Input.layer()
+```
+
+`layer()` takes the first one found, `layer({ name })` that one, and `layer({ filter })` the first whose name passes.
+
+## Errors
+
+Every call on a handle can fail with `PeripheralFailure`:
+
+| Error                 | When                                                                      |
+| --------------------- | ------------------------------------------------------------------------- |
+| `PeripheralDetached`  | The block was broken or unplugged before or during the call               |
+| `PeripheralCallError` | The block threw (bad arguments, a missing target) or returned nonsense    |
+
+Handles add their own errors for things the block refuses, named for the cause: `SpeakerBusy`, `PrinterUnavailable`, `ModemChannelError`.
+
+## When blocks come and go
+
+`Peripheral.attached` and `Peripheral.detached` are streams of `{ name }` as blocks are connected and removed. For a program that should carry on when its block comes back, `Peripheral.reconnecting(kind)` gives a fresh handle each time one is attached, starting with the one there now:
+
+```ts
+yield* Peripheral.reconnecting(Monitor).pipe(
+  Stream.runForEach((monitor) => monitor.term.print("hello again")),
+);
+```
+
+## Other mods' blocks
+
+`Peripheral.generic(name)` gives any peripheral untyped: its `types`, its `methods`, and `call(method, ...args)`, which returns every value the method gave:
+
+```ts
+const block = yield* Peripheral.generic("back");
+
+yield* Effect.log(block.types, block.methods);
+```
+
+To give a block a typed handle of its own, define a kind with `Peripheral.kind`, decoding what it returns with the `Lua` decoders. This is how `@cc-effect/advanced-peripherals` is written:
+
+```ts
+import { CcRuntime, Lua, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const EnergyDetector = Peripheral.kind(["energy_detector", "energyDetector"], (device) => ({
+  name: device.name,
+  transferRate: device.get(Lua.number, "getTransferRate"), // fails with PeripheralCallError if not a number
+  setTransferRateLimit: (limit: number) => device.run("setTransferRateLimit", limit),
+}));
+
+const program = Effect.gen(function* () {
+  const detector = yield* Peripheral.find(EnergyDetector);
+
+  yield* Effect.log(`${yield* detector.transferRate} FE/t`);
+});
+
+CcRuntime.runMain(program);
+```
+
+`device.events(name)` gives that block's own events as a stream.

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Screenshot a docs page from the running dev server (bun run dev in apps/docs).
-# Usage: screenshot.sh /docs/turtles/pose out.png [width] [height]
+# Usage: screenshot.sh /docs/cc/turtles/pose out.png [width] [height]
 # Use width 500 for a phone: headless Chrome and Edge won't make a window
 # narrower than about 500px, so a smaller width lays the page out at ~500 and
 # crops it. Finds Chrome or Edge (Windows, macOS or Linux).
 # Headless Chrome may never exit against the dev server (the HMR socket stays
 # open), so it gets a virtual time budget and is killed after 20s.
 set -euo pipefail
-path="${1:?path like /docs/turtles/pose}"
+path="${1:?path like /docs/cc/turtles/pose}"
 out="${2:?output png}"
 width="${3:-1280}"
 height="${4:-1600}"

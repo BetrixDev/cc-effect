@@ -1,0 +1,66 @@
+---
+title: Redstone
+description: Read and emit redstone on a computer's sides or a Redstone Relay, including analog levels and bundled cables.
+---
+
+A computer reads and emits redstone on its six sides, like a lever and a comparator in one. A Redstone Relay does the same on its own six sides, for a computer that's on a wired network rather than next to the wiring.
+
+```ts
+import { CcRuntime, Redstone } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Redstone.local.changes.pipe(
+  Stream.runForEach(() =>
+    Effect.gen(function* () {
+      const pressed = yield* Redstone.local.input("left");
+
+      yield* Redstone.local.setOutput("right", pressed); // mirror the button on the left to the door on the right
+    }),
+  ),
+);
+
+CcRuntime.runMain(program);
+```
+
+## Sides
+
+`Redstone.local` is the computer's own sides. A Redstone Relay is a peripheral with the same methods:
+
+```ts
+const relay = yield* Peripheral.find(RedstoneRelay);
+
+yield* relay.setOutput("top", true);
+```
+
+Sides are `"top"`, `"bottom"`, `"left"`, `"right"`, `"front"` and `"back"`, as seen from the block's front. On the computer the calls can't fail; on a relay they can fail with [`PeripheralFailure`](/docs/cc/peripherals#errors).
+
+## On and off
+
+```ts
+const on = yield* Redstone.local.input("back"); // any signal coming in
+yield* Redstone.local.setOutput("back", true);
+const emitting = yield* Redstone.local.output("back");
+```
+
+## Analog levels
+
+Signal strength from 0 to 15, as a comparator reads it:
+
+```ts
+const level = yield* Redstone.local.analogInput("front");
+yield* Redstone.local.setAnalogOutput("front", 7); // RedstoneLevelError outside 0..15
+```
+
+## Bundled cables
+
+With a mod that adds bundled cables, each side carries sixteen coloured signals. They're sets of CC's colour names:
+
+```ts
+const lit = yield* Redstone.local.bundledInput("bottom"); // ReadonlySet: "white", "red", ...
+yield* Redstone.local.setBundledOutput("bottom", ["red", "lime"]); // only these on
+```
+
+## Changes
+
+`changes` gives `true` each time any redstone input changes, on the computer or a relay. CC doesn't say which side changed, so read the inputs you care about, as the program at the top does.

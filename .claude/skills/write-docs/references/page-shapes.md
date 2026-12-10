@@ -5,9 +5,9 @@ who knows the turtle docs can find their way around the AP docs.
 
 ## Package hub
 
-`<section>/index.mdx` for a package (`turtles/`, `advanced-peripherals/`). The
+`<section>/index.mdx` for a package (`cc/turtles/`, `advanced-peripherals/`). The
 hub answers: what is this thing in the game, what does the package make of it,
-and what do I need to know before any one page? Exemplars: `turtles/index.mdx`,
+and what do I need to know before any one page? Exemplars: `cc/turtles/index.mdx`,
 `advanced-peripherals/index.mdx`.
 
 1. **One paragraph on the game thing, then the package.** What the turtle, the
@@ -31,7 +31,7 @@ and what do I need to know before any one page? Exemplars: `turtles/index.mdx`,
 ## Peripheral or concept page
 
 One page per block or concept (`chat-box`, `player-detector`, `pose`,
-`modem`). Exemplars: `advanced-peripherals/chat-box.mdx`, `turtles/pose.mdx`.
+`modem`). Exemplars: `advanced-peripherals/chat-box.mdx`, `cc/turtles/pose.mdx`.
 
 1. **One sentence on what it is in the game**, before any code: "A Chat Box
    sends messages to players' chat, shows them toasts, and hears everything said
@@ -50,7 +50,7 @@ with and without `dig`: say what each is for.
 
 ## Tutorial
 
-`getting-started/` pages. Exemplar: `getting-started/index.mdx`.
+`cc/getting-started/` pages. Exemplar: `cc/getting-started/index.mdx`.
 
 1. One paragraph on what the reader will have at the end.
 2. `## What you need`: Bun, Minecraft with CC: Tweaked, the computer kind.

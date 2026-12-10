@@ -1,9 +1,9 @@
 ---
 title: Create
-description: Typed Effect handles for every Create peripheral, from gauges and train stations to stock tickers, plus Create Tweaked Controllers' gamepad lectern.
+description: "Read gauges, set speeds, run trains, write to Display Boards and order from a Stock Ticker: Create's blocks from a CC computer."
 ---
 
-[Create](https://modrinth.com/mod/create) makes many of its blocks peripherals: gauges, motors, train stations and signals, Display Links, and the logistics blocks added in Create 6. `@cc-effect/create` gives every one of them a typed handle in the same style as `@cc-effect/cc`'s own peripherals: calls are `Effect`s, events are `Stream`s, Create's results are decoded into typed objects, and its failures are typed errors. It also covers the lectern controller from [Create: Tweaked Controllers](https://modrinth.com/mod/create-tweaked-controllers).
+[Create](https://modrinth.com/mod/create) adds rotating machines, trains and package logistics, and many of its blocks are peripherals: gauges report speed and stress, motors take a speed, stations run trains, Display Links write to boards, and Stock Tickers send packages. `@cc-effect/create` gives each a typed handle: Create's results are decoded, and its failures are typed errors. It also covers the lectern controller from [Create: Tweaked Controllers](https://modrinth.com/mod/create-tweaked-controllers).
 
 ```ts
 import { CcRuntime, Peripheral } from "@cc-effect/cc";
@@ -48,21 +48,7 @@ It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already ha
 | `TableClothShop`                     | Table Cloth                                 | [Logistics](/docs/create/logistics)   |
 | `TweakedController`                  | Tweaked Lectern Controller                  | [Controller](/docs/create/controller) |
 
-Every kind works with the `Peripheral` functions from `@cc-effect/cc`:
-
-```ts
-const station = yield* Peripheral.find(Station); // the first station, or PeripheralNotFound
-const gauges = yield* Peripheral.findAll(Stressometer); // every stressometer
-const link = yield* Peripheral.wrap(DisplayLink, "left"); // by side or network name
-```
-
-Most programs want each block as a service, chosen once when the program starts:
-
-```ts
-class Platform extends Peripheral.Service<Platform>()("Platform", Station) {}
-
-CcRuntime.runMain(program, { layer: Platform.layer() });
-```
+Find them with `Peripheral.find`, `findAll` and `wrap`, or make one a service, as with any [peripheral](/docs/cc/peripherals).
 
 ## Attaching a computer changes the block
 

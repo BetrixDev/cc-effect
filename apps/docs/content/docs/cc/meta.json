@@ -1,7 +1,7 @@
 {
   "title": "Core",
-  "description": "Runtime & peripherals",
+  "description": "Setup, runtime, turtles & UI",
   "icon": "Box",
   "root": true,
-  "pages": ["peripherals"]
+  "pages": ["getting-started", "index", "peripherals", "files", "turtles", "ui"]
 }

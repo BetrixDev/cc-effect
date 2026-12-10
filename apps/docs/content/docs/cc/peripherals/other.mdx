@@ -1,0 +1,84 @@
+---
+title: Drives, printers and computers
+description: Use a Disk Drive, print pages, control neighbouring computers, and run a Command Block.
+---
+
+The rest of CC's blocks: a Disk Drive for floppy disks and music discs, a Printer for paper, other computers on the network, and a Command Block.
+
+## Disk Drive
+
+```ts
+import { CcRuntime, Drive, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const drive = yield* Peripheral.find(Drive);
+
+  yield* drive.changes.pipe(
+    Stream.filter((change) => change === "inserted"),
+    Stream.runForEach(() =>
+      Effect.gen(function* () {
+        const disk = yield* drive.disk; // Option<Disk>
+        const path = disk.pipe(Option.flatMap((d) => d.mountPath), Option.getOrElse(() => "no files"));
+
+        yield* Effect.log(`inserted: ${path}`);
+      }),
+    ),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+`disk` is `None` when the drive is empty. A floppy has an `id` and a `mountPath` (`disk`, `disk2`, ...) where its files are; a music disc has an `audioTitle`. `changes` gives `"inserted"` and `"ejected"`.
+
+```ts
+yield* drive.setLabel(Option.some("Backups")); // Option.none() clears it
+yield* drive.playAudio; // a music disc
+yield* drive.stopAudio;
+yield* drive.eject;
+```
+
+## Printer
+
+`page(title)` starts a page, gives it to your code, and ends it however your code finishes:
+
+```ts
+const printer = yield* Peripheral.find(Printer);
+
+yield* printer.page("Stock report")((page) =>
+  Effect.gen(function* () {
+    yield* page.print("Iron: 1,204"); // wraps at words, then moves to the next line
+    yield* page.print("Gold: 87");
+  }),
+);
+```
+
+A page also has `write`, `setCursorPos`, `cursor` and `size`. Starting fails with `PrinterUnavailable` (its `ink` and `paper` say which ran out), and finishing with `PrinterPageError` when the output tray is full. `printer.ink` and `printer.paper` read the levels.
+
+## Computers and turtles
+
+A computer or turtle next to this one, or on its wired network, is a `Computer`:
+
+```ts
+const other = yield* Peripheral.wrap(Computer, "computer_3");
+
+if (!(yield* other.isOn)) {
+  yield* other.turnOn;
+}
+```
+
+It also has `id`, `label` (an `Option`), `shutdown` and `reboot`.
+
+## Command Block
+
+A Command Block is a peripheral only when the server enables `enable_command_block` in CC: Tweaked's config:
+
+```ts
+const block = yield* Peripheral.find(Command);
+
+yield* block.setCommand("say hello");
+yield* block.run; // CommandFailed, with the game's message if it gave one
+```

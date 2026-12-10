@@ -1,0 +1,72 @@
+---
+title: Inventories, tanks and energy
+description: Read and move items in chests, fluid in tanks, and read energy in batteries, from any mod.
+---
+
+Chests, barrels, furnaces, tanks and batteries, from vanilla or any mod, are peripherals once a wired modem touches them (or the computer does). CC gives them shared methods, so one `Inventory` handle works for all of them.
+
+```ts
+import { CcRuntime, Inventory, Peripheral } from "@cc-effect/cc";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const input = yield* Peripheral.wrap(Inventory, "minecraft:barrel_0");
+
+  for (const stack of yield* input.list) {
+    const moved = yield* input.push({ to: "minecraft:chest_0", fromSlot: stack.slot });
+
+    yield* Effect.log(`${stack.name}: moved ${moved} of ${stack.count}`);
+  }
+});
+
+CcRuntime.runMain(program);
+```
+
+Each call takes a game tick. To read many inventories, run them concurrently: `Effect.forEach(chests, (chest) => chest.list, { concurrency: "unbounded" })`.
+
+## Reading an inventory
+
+```ts
+const stacks = yield* chest.list; // the occupied slots: slot, name, count, nbt
+const slots = yield* chest.size;
+const detail = yield* chest.item(3); // Option<ItemDetail>: displayName, tags, durability, lore, ...
+const limit = yield* chest.itemLimit(3); // how many fit in that slot
+```
+
+`item` gives `None` for an empty slot. A slot outside the inventory fails with `PeripheralCallError`.
+
+## Moving items
+
+`push` moves items from this inventory to another, `pull` from another into this one. Both give how many items moved, `0` when none could:
+
+```ts
+yield* chest.push({ to: "minecraft:chest_1", fromSlot: 1 }); // the whole stack, into any slot that fits
+yield* chest.push({ to: furnace, fromSlot: 1, limit: 8, toSlot: 1 }); // a handle works too
+yield* chest.pull({ from: "minecraft:barrel_0", fromSlot: 4 });
+```
+
+Both inventories must be on the same wired network as the computer. A name that isn't on it fails with `PeripheralCallError`.
+
+## Tanks
+
+`FluidStorage` is any block with tanks. Amounts are in millibuckets:
+
+```ts
+const tank = yield* Peripheral.find(FluidStorage);
+
+const tanks = yield* tank.tanks; // the non-empty tanks: tank, name, amount
+yield* tank.push({ to: "create:fluid_tank_0", limit: 1000, fluid: "minecraft:water" }); // millibuckets moved
+```
+
+`limit` and `fluid` are optional: as much as fits, of any fluid.
+
+## Energy
+
+`EnergyStorage` is any block that stores Forge Energy:
+
+```ts
+const cell = yield* Peripheral.find(EnergyStorage);
+
+const energy = yield* cell.energy; // FE stored
+const capacity = yield* cell.capacity;
+```

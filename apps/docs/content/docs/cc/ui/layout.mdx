@@ -1,0 +1,67 @@
+---
+title: Layout and style
+description: "The four elements a view is made of, and how boxes arrange them: direction, sizes, spacing, alignment and colours."
+---
+
+A view is a tree of four elements, laid out in character cells the way CSS flexbox lays out a page: boxes stack their children in a column or a row, and children fit their content unless told to take more.
+
+```ts
+view: (h, { stock }) =>
+  h.box.style({ padding: 1, gap: 1 }).children(
+    h.text.style({ bg: "blue", textAlign: "center" }).children("STOCK"),
+    ...stock.map(({ name, count }) =>
+      h.box
+        .style({ direction: "row", justify: "between" })
+        .children(h.text(name), h.text(`${count}`)),
+    ),
+    h.button("Refresh").on("press", Msg.Refresh()),
+  ),
+```
+
+## Elements
+
+| Element    | Is                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `h.box`    | A container: a column of its children, or a row                                       |
+| `h.text`   | Text, wrapped at words to its width; `\n` starts a new line                            |
+| `h.button` | A row container with a grey background and one cell of padding each side              |
+| `h.meter`  | A bar, filled by `.value(n)` from 0 to 1; 10 cells wide unless sized                   |
+
+Each takes `.style({ ... })`, and children with `.children(...)` or directly: `h.text("Iron")`, `h.button("Reset")`. Any of them can have a [`press`](/docs/cc/ui#presses) handler.
+
+## Direction and spacing
+
+```ts
+// side by side, a cell apart, a cell in from the left and right
+h.box.style({ direction: "row", gap: 1, padding: [0, 1] });
+```
+
+`direction` is `"column"` unless given (`"row"` for a button). `gap` is the cells between children. `padding` is one number for every side, or `[vertical, horizontal]`.
+
+## Sizes
+
+`width` and `height` are a number of cells, or `"fill"`, an equal share of the space the other children leave. Without either, an element is as big as its content:
+
+```ts
+h.box.style({ direction: "row", gap: 1 }).children(
+  h.text.style({ width: 8 }).children("Storage"),
+  h.meter.style({ width: "fill" }).value(0.6), // whatever's left
+  h.text.style({ width: 4, textAlign: "right" }).children("60%"),
+);
+```
+
+## Alignment
+
+`justify` places children along the box's direction: `"start"`, `"center"`, `"end"` or `"between"` (spread out, first and last at the edges). It has no effect when a child is `"fill"`, as there's no space left over.
+
+`align` places them across it: `"stretch"` (the default, the full width of a column or height of a row), `"start"`, `"center"` or `"end"`. Text inside a text element lines up with `textAlign`: `"left"`, `"center"` or `"right"`.
+
+## Colours
+
+`fg` is the text colour, inherited by everything inside unless set again. `bg` fills the element's area. Both take CC's colour names: `"blue"`, `"lightGrey"`, `"lime"`.
+
+```ts
+h.box.style({ bg: "grey", fg: "white" }).children(h.text.style({ fg: "red" }).children("Low power"));
+```
+
+On a meter, `fg` colours the filled part (lime if not set) and `bg` the rest (grey). On a computer or monitor that isn't advanced, colours show as shades of grey.

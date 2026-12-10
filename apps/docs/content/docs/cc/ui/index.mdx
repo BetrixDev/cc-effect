@@ -1,0 +1,114 @@
+---
+title: UI
+description: "Draw interactive screens on a computer or a monitor: components, buttons, meters and layout."
+---
+
+A computer's screen and a monitor are grids of coloured text cells. `@cc-effect/ui` draws an [`effect/ui`](https://effect.website) component on either one, lays it out in rows and columns, redraws only the rows that changed, and turns clicks and touches into messages.
+
+```ts
+import { CcRuntime } from "@cc-effect/cc";
+import { Ui, UiRuntime } from "@cc-effect/ui";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Subscription from "effect/ui/Subscription";
+import * as UiSchema from "effect/ui/UiSchema";
+
+const Msg = UiSchema.TaggedEnum({ Tick: {}, Toggle: {} });
+
+const clamp = (value: number) => Math.min(100, Math.max(0, value));
+
+const Dashboard = Ui.component({
+  name: "Dashboard",
+  model: Schema.Struct({ storage: Schema.Finite, generator: Schema.Boolean }),
+  message: Msg,
+}).make({
+  init: () => ({ storage: 50, generator: true }),
+  update: {
+    Tick: ($) => $.evolve({ storage: (s) => clamp(s + ($.model.generator ? 3 : -2)) }),
+    Toggle: ($) => $.evolve({ generator: (on) => !on }),
+  },
+  subscriptions: () => [
+    Subscription.make("tick", Stream.tick("1 second").pipe(Stream.as(Msg.Tick()))),
+  ],
+  view: (h, { storage, generator }) =>
+    h.box.style({ padding: 1, gap: 1 }).children(
+      h.text.style({ bg: "blue" }).children("BASE STATUS"),
+      h.box
+        .style({ direction: "row", gap: 1 })
+        .children(
+          h.text.style({ width: 8 }).children("Storage"),
+          h.meter
+            .style({ width: "fill", fg: storage < 20 ? "red" : "lime" })
+            .value(storage / 100),
+          h.text.style({ width: 4, textAlign: "right" }).children(`${storage}%`),
+        ),
+      h.button
+        .style({ bg: generator ? "red" : "green" })
+        .children(generator ? "Stop generator" : "Start generator")
+        .on("press", Msg.Toggle()),
+    ),
+});
+
+CcRuntime.runMain(UiRuntime.run(Dashboard, {}, { monitor: true }));
+```
+
+## Installing
+
+```sh
+bun add @cc-effect/ui
+```
+
+It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already has.
+
+## Components
+
+`Ui.component` defines an `effect/ui` component with this package's elements on `h`. A component has:
+
+- a `model`, a `Schema` of its state, and `init`, its first value;
+- a `message` enum, and an `update` handler for each message, which returns the new model with `$.evolve`;
+- a `view`, which draws the model with `h`.
+
+The view runs again after every update, and only the rows that changed are drawn. The elements and how they're laid out are on [Layout and style](/docs/cc/ui/layout).
+
+## Where it draws
+
+`UiRuntime.run(component, props)` draws on the computer's own screen. To draw on a monitor, pass `monitor`:
+
+```ts
+UiRuntime.run(Dashboard, {}, { monitor: true }); // the first monitor
+UiRuntime.run(Dashboard, {}, { monitor: "monitor_2", textScale: 0.5 }); // that one, smaller text
+```
+
+With `monitor`, it fails with `PeripheralNotFound` when there's none. To fall back to the computer's screen:
+
+```ts
+CcRuntime.runMain(
+  UiRuntime.run(Dashboard, {}, { monitor: true }).pipe(
+    Effect.catchTag("PeripheralNotFound", () => UiRuntime.run(Dashboard, {})),
+  ),
+);
+```
+
+`run` never completes: Ctrl+T stops it. When the screen or monitor changes size, the whole view is redrawn to fit. A component that fails to start shows its error on the screen instead.
+
+## Presses
+
+Any element sends a message on `press`: a click on the computer's screen, or a touch on an Advanced Monitor. The innermost element under the cell with a `press` handler gets it:
+
+```ts
+h.button("Reset").on("press", Msg.Reset());
+h.text("Iron").on("press", ({ x, y }) => Msg.Picked({ x, y })); // the cell that was pressed
+```
+
+## Subscriptions
+
+`subscriptions` turns a `Stream` into messages for as long as the component is shown:
+
+```ts
+subscriptions: () => [
+  Subscription.make("tick", Stream.tick("5 seconds").pipe(Stream.as(Msg.Refresh()))),
+],
+```
+
+The stream can't fail, so handle a peripheral's errors before its data gets here. To show live data from the world, read the peripherals elsewhere in your program and subscribe to a stream of what you read.
