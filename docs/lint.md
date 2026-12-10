@@ -18,7 +18,6 @@
 | `typescript/explicit-module-boundary-types`: off                | Conflicts with `landmines/no-explicit-return-types`; contracts are pinned with type arguments or `satisfies`.         |
 | Lua-target packages: no Node/browser env                        | Only CC globals (from `@jackmacwindows/*` types) exist there.                                                         |
 | `alchemy.run.ts`: `no-console` off                              | Deploy script output.                                                                                                 |
-| `spikes/**`: not linted or formatted                            | Throwaway experiments (CJS build scripts, Lua shims); code that graduates moves into a package and meets the rules.   |
 | `Session.ts`: `effecttsgo/return-effect-in-gen` disabled inline | Alchemy's two-phase Durable Object returns the per-instance Effect on purpose.                                        |
 
 ## Tool constraints

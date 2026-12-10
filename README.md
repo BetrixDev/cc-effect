@@ -16,24 +16,31 @@ restarts the program, and logs and errors stream back to your terminal.
 
 ## Layout
 
-| Package                     | Target | What                                                                             |
-| --------------------------- | ------ | -------------------------------------------------------------------------------- |
-| `apps/cli`                  | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                        |
-| `packages/create-cc-effect` | Bun    | `bun create cc-effect <dir>`: scaffolds a project like `examples/hello`          |
-| `apps/relay`                | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy            |
-| `packages/protocol`         | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                   |
-| `packages/relay-core`       | TS     | Pure routing and secrets, shared by the Durable Object and the CLI's local relay |
-| `packages/agent`            | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                         |
-| `packages/toolchain`        | build  | Compiles programs on the real `effect` to one Lua file; off-game emulator        |
-| `packages/cc`               | Lua    | CC as Effect services (`Term`, peripherals, events, `runMain`, `ModemRpc`)       |
-| `packages/ui`               | Lua    | `effect/ui` on the screen or a monitor: elements, layout, touch (`docs/ui.md`)   |
-| `packages/tstl-plugin`      | build  | Required TSTL patch (see `docs/tstl-findings.md`)                                |
-| `packages/tsconfig`         | config | `base` (max strict), `node`, `worker`, `lua`                                     |
-| `examples/hello`            | Lua    | Smallest program                                                                 |
-| `examples/dashboard`        | Lua    | An `effect/ui` dashboard on a monitor (or the screen), with a ticking clock      |
-| `examples/storage`          | Lua    | Item totals across inventories on a monitor; answers counts over a modem         |
-| `examples/modem-rpc`        | Lua    | A storage server and its client over a modem, with `effect/rpc` and `ModemRpc`   |
-| `spikes/effect-on-cobalt`   | Lua    | Spike: the real `effect` compiled to Lua, running on Cobalt (see its README)     |
+| Package                         | Target | What                                                                             |
+| ------------------------------- | ------ | -------------------------------------------------------------------------------- |
+| `apps/cli`                      | Bun    | `cc-effect dev` / `build` (Effect v4 CLI)                                        |
+| `apps/relay`                    | Worker | Relay: Worker + one Durable Object per session, deployed with Alchemy            |
+| `apps/docs`                     | Next   | The docs site, [cc-effect.com](https://cc-effect.com) (Fumadocs)                 |
+| `apps/storage-brain`            | Lua    | Storage Brain: keeps ME/RS stock between goals and limits set from chat          |
+| `packages/create-cc-effect`     | Bun    | `bun create cc-effect <dir>`: scaffolds a project like `examples/hello`          |
+| `packages/protocol`             | TS     | Wire protocol (Effect Schema), shared by the CLI and the relay                   |
+| `packages/relay-core`           | TS     | Pure routing and secrets, shared by the Durable Object and the CLI's local relay |
+| `packages/agent`                | Lua    | `agent.lua`, the on-computer agent, plus `renderAgent()`                         |
+| `packages/toolchain`            | build  | Compiles programs on the real `effect` to one Lua file; emulator, headless CC    |
+| `packages/cc`                   | Lua    | CC as Effect services (`Term`, peripherals, events, `runMain`, `ModemRpc`)       |
+| `packages/ui`                   | Lua    | `effect/ui` on the screen or a monitor: elements, layout, touch (`docs/ui.md`)   |
+| `packages/turtle`               | Lua    | Turtles as an Effect service: moves, digging, inventory, `Pose`/`Gps`/`goTo`     |
+| `packages/advanced-peripherals` | Lua    | Advanced Peripherals (MC 1.21.1): every block and turtle upgrade                 |
+| `packages/create`               | Lua    | Create (MC 1.21.1): every Create peripheral and the Tweaked Controller           |
+| `packages/tstl-plugin`          | build  | Required TSTL patch (see `docs/tstl-findings.md`)                                |
+| `packages/tsconfig`             | config | `base` (max strict), `node`, `worker`, `lua`                                     |
+| `examples/hello`                | Lua    | Smallest program                                                                 |
+| `examples/dashboard`            | Lua    | An `effect/ui` dashboard on a monitor (or the screen), with a ticking clock      |
+| `examples/storage`              | Lua    | Item totals across inventories on a monitor; answers counts over a modem         |
+| `examples/modem-rpc`            | Lua    | A storage server and its client over a modem, with `effect/rpc` and `ModemRpc`   |
+| `examples/turtle`               | Lua    | A tunnel miner: refuels, digs out and back, returns home with `Pose.goTo`        |
+| `examples/advanced-peripherals` | Lua    | Chat Box, Player Detector and ME Bridge together                                 |
+| `examples/create`               | Lua    | Create peripherals: stations, speed controllers, display links                   |
 
 ## Commands
 
@@ -58,14 +65,16 @@ bun run deploy         # relay via Alchemy (first: bun run --cwd apps/relay alch
 
 ## Status
 
-| Piece                                 | State                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Protocol, relay routing, agent render | Implemented, unit-tested                                                                          |
-| `agent.lua`                           | Works in game through the deployed relay; tested on a headless CC computer                        |
-| Relay Worker + Durable Object         | Deployed; the dev loop runs through it                                                            |
-| `cc-effect dev`                       | Watches, builds, pushes and restarts (hot reload); logs and errors stream back                    |
-| Local (in-process) relay for LAN      | TODO                                                                                              |
-| Source-mapped tracebacks              | TODO (TSTL already emits `.lua.map`)                                                              |
-| Real `effect` on CC                   | Works in game (`examples/hello` via `cc-effect dev`); 0.26–0.5 MB bundles; `docs/effect-on-cc.md` |
-| Effect UI (`@cc-effect/ui`)           | Runs on headless CC (screen and monitor, clicks, touches, subscriptions); not yet tried in game   |
-| Typed peripherals                     | Every documented kind, on headless CC against fakes; not yet tried in game (`docs/plans/`)        |
+| Piece                                 | State                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| Protocol, relay routing, agent render | Implemented, unit-tested                                                        |
+| `agent.lua`                           | Works in game through the deployed relay; tested on a headless CC computer      |
+| Relay Worker + Durable Object         | Deployed; the dev loop runs through it                                          |
+| `cc-effect dev`                       | Watches, builds, pushes and restarts (hot reload); logs and errors stream back  |
+| Local (in-process) relay for LAN      | `cc-effect dev --local`                                                         |
+| Source-mapped tracebacks              | TODO (TSTL already emits `.lua.map`)                                            |
+| Real `effect` on CC                   | Works in game; 0.26–0.5 MB bundles; `docs/effect-on-cc.md`                      |
+| Effect UI (`@cc-effect/ui`)           | Works in game (`examples/dashboard`)                                            |
+| Typed peripherals (`@cc-effect/cc`)   | Every documented kind; works in game (`examples/storage`, `examples/modem-rpc`) |
+| Turtles (`@cc-effect/turtle`)         | Works in game                                                                   |
+| Advanced Peripherals, Create          | On headless CC against fakes; not yet tried in game                             |

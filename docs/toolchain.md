@@ -2,7 +2,7 @@
 
 `@cc-effect/toolchain` compiles a program written against the real `effect` package into one Lua
 file for CC: Tweaked. `cc-effect build` and `cc-effect dev` call it on a project's `src/main.ts` and
-write `dist/main.lua`. It grew out of [`spikes/effect-on-cobalt`](../spikes/effect-on-cobalt/README.md).
+write `dist/main.lua`.
 
 ```ts
 import { build, emulate } from "@cc-effect/toolchain";
@@ -83,8 +83,7 @@ functions' locals too). It also patches three spots that compile to wrong Lua:
 `emulate` runs a built program in wasmoon (Lua 5.4) under `lua/emulator.lua`, a stand-in for CC's
 bios and event queue. It has a 51x19 terminal, a 39x12 monitor on `top`, and events injected at
 given times. While the program waits, time jumps to the next timer or event. It prints each screen
-when the program ends, and the longest run without yielding (CC kills a computer at about 7 s). The
-spike's `run-cobalt.mjs` runs the same bundle on Cobalt, CC's actual VM.
+when the program ends, and the longest run without yielding (CC kills a computer at about 7 s).
 
 ## Headless CC: Tweaked
 

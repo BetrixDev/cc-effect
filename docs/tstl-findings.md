@@ -49,13 +49,3 @@ TSTL resolves non-relative imports as _Lua_ packages (`.lua` next to `.d.ts`). I
 TSTL 1.37 pins `typescript@6.0.2` as a peer dependency, while `@effect/tsgo` needs TS 7. The
 `bunfig.toml` isolated linker gives each Lua package its own TS 6 for `tstl`, and type-checking
 (`tsc`, editor, oxlint) runs on the patched TS 7.
-
-## Open issues
-
-- **The runtime is bundled twice** (once for the example, once nested under `@cc-effect/cc`) because
-  the isolated linker gives each package its own path. That costs about 5 KB now and will grow.
-  Fix by pointing `luaBundle` resolution at a single copy, or by making `cc` declare `runtime` as
-  a peer dependency.
-- **Real `effect` on TSTL** works in a spike, with a source transformer and Lua shims. See
-  `spikes/effect-on-cobalt/README.md`, which also lists the silent miscompiles TSTL makes on
-  Effect's code.

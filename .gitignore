@@ -15,7 +15,8 @@ coverage
 
 .cc-effect
 
-# Spike build output (effect source copy, Lua bundle, Cobalt jar)
-spikes/*/.work
 .craftos
 .claude/worktrees
+
+# Scratch files the toolchain tests write and remove
+*.tmp.ts

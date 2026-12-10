@@ -2,8 +2,7 @@
 
 Programs are written against the real `effect` package (v4) and compiled to Lua for CC: Tweaked.
 This replaced `@cc-effect/runtime`, an Effect-shaped core written on the assumption that the real
-`effect` couldn't run under TypeScriptToLua. The spike in
-[`spikes/effect-on-cobalt`](../spikes/effect-on-cobalt/README.md) showed that it can: the real
+`effect` couldn't run under TypeScriptToLua. It can: the real
 blockers were silent TSTL miscompiles, not BigInt or WeakRef, and the toolchain works around all of
 them.
 
@@ -16,8 +15,7 @@ them.
    `os.pullEventRaw` (Effect's Scheduler and Clock use it through `setTimeout`/`setImmediate`), and
    `@cc-effect/cc` provides `CcRuntime.runMain`, `CcLogger`, `Term`, `Peripheral` and `Events` as
    Effect services, plus a typed kind for every documented peripheral (`Inventory`, `Modem`,
-   `Monitor`, ...), whose main-thread calls yield without stopping other fibers (`Raw.call`); see
-   [`plans/peripherals.md`](plans/peripherals.md).
+   `Monitor`, ...), whose main-thread calls yield without stopping other fibers (`Raw.call`).
 3. **Size.** Done: dropping comments, shaking unused declarations and minifying took
    `examples/hello` from 3.1 MB to 0.26 MB and the largest fixture (the scorecard) to 0.49 MB, under
    CC's 1 MB disk.
