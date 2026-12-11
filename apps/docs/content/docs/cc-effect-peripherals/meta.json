@@ -1,0 +1,7 @@
+{
+  "title": "CC: Effect Peripherals",
+  "description": "Stats & claim blocks",
+  "icon": "Trophy",
+  "root": true,
+  "pages": ["index", "stats-reader", "claim-link"]
+}

@@ -1,0 +1,58 @@
+---
+title: Commands
+description: "Add, remove and tune boards from the computer's terminal."
+---
+
+Type these on the computer. Changes show on the monitor within a minute.
+
+## Boards
+
+```
+leaderboard list
+```
+
+Shows the boards, numbered, and the settings.
+
+```
+leaderboard add stat mined ancient_debris
+leaderboard add stat custom jump Jumps
+```
+
+Adds a board for a stat: its type, its id, then a title if you want one other than the stat's name. Types are `custom`, `mined`, `crafted`, `used`, `broken`, `picked_up`, `dropped`, `killed` and `killed_by`. Ids are the block, item or mob (`diamond_ore`, `zombie`), or for `custom` the stat's name from the Statistics screen (`play_time`, `deaths`, `mob_kills`, `walk_one_cm`).
+
+```
+leaderboard add score kills PvP kills
+```
+
+Adds a board for a scoreboard objective, with an optional title.
+
+```
+leaderboard remove 2
+```
+
+Removes board 2.
+
+```
+leaderboard reset
+```
+
+Puts the default boards and settings back.
+
+## Settings
+
+```
+leaderboard set rows 5
+leaderboard set seconds 30
+leaderboard set scale 0.5
+leaderboard set monitor monitor_2
+```
+
+Rows per board (1 to 50), seconds each board stays up (3 to 600), text size (0.5 to 5), and which monitor to use (`auto` for the first one found). The text size and monitor apply after a reboot.
+
+## Team only
+
+```
+leaderboard set members on
+```
+
+With a **Claim Link** attached inside your FTB Chunks claim, boards list only your team's members and allies. `off` lists everyone again.
