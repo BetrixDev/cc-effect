@@ -12,6 +12,11 @@ const config: NextConfig = {
       { source: "/docs/turtles/:path*", destination: "/docs/cc/turtles/:path*", permanent: true },
       { source: "/docs/ui/:path*", destination: "/docs/cc/ui/:path*", permanent: true },
       { source: "/docs/peripherals/:path*", destination: "/docs/cc/peripherals/:path*", permanent: true },
+      {
+        source: "/docs/programs/storage-brain/admins",
+        destination: "/docs/programs/storage-brain#who-can-use-it",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

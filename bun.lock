@@ -116,6 +116,7 @@
       "dependencies": {
         "@cc-effect/advanced-peripherals": "workspace:*",
         "@cc-effect/cc": "workspace:*",
+        "@cc-effect/peripherals": "workspace:*",
         "@cc-effect/ui": "workspace:*",
         "effect": "catalog:",
       },

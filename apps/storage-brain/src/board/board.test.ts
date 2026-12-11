@@ -50,7 +50,6 @@ const report = (bridge: "me" | "rs", overrides: Partial<Report> = {}): Report =>
   recent: [],
   log: [{ at: 0, text: "dumped Dirt x1,728", tone: "white" }],
   automation: true,
-  pairing: undefined,
   shown: { kind: undefined, filter: "", seq: 0 },
   ...overrides,
 });
@@ -99,20 +98,11 @@ describe("the board", () => {
     expect(board).toContain("Dirt");
   });
 
-  it("shows a pairing code and a problem above the panels", () => {
+  it("shows a problem above the panels", () => {
     const board = text(
-      compose(
-        report("me", {
-          problem: "No ME Bridge or RS Bridge found",
-          pairing: { code: "123456", role: "owner", expiresAt: 90_000 },
-        }),
-        initialView,
-        39,
-        20,
-      ),
+      compose(report("me", { problem: "No ME Bridge or RS Bridge found" }), initialView, 39, 20),
     );
 
     expect(board).toContain(" ! No ME Bridge or RS Bridge found");
-    expect(board).toContain(" !admin claim 123456  1:30");
   });
 });

@@ -63,7 +63,6 @@ export const toReport = (state: State, now: number): Report => {
     recent: state.recent,
     log: state.log,
     automation: !state.config.paused,
-    pairing: state.pairing !== undefined && state.pairing.expiresAt > now ? state.pairing : undefined,
     shown: state.shown,
   };
 };

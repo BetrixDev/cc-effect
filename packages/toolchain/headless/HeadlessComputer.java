@@ -2147,9 +2147,10 @@ public final class HeadlessComputer {
                 case "ap" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new PlayerDetector(),
                     ComputerSide.BACK, new EnvironmentDetector(), ComputerSide.BOTTOM, new GeoScanner(), ComputerSide.FRONT, new MeBridge());
                 case "brain", "brain-rs" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBox(), ComputerSide.RIGHT, new Bin(),
-                    ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(options.get("peripherals").equals("brain")));
+                    ComputerSide.BACK, new PlayerDetector(), ComputerSide.FRONT, new Network(options.get("peripherals").equals("brain")),
+                    ComputerSide.BOTTOM, new ClaimLink());
                 case "brain-ap08" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new ChatBoxV8(), ComputerSide.RIGHT, new Bin(),
-                    ComputerSide.BACK, new PlayerDetectorV8(), ComputerSide.FRONT, new NetworkV8());
+                    ComputerSide.BACK, new PlayerDetectorV8(), ComputerSide.FRONT, new NetworkV8(), ComputerSide.BOTTOM, new ClaimLink());
                 case "create" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Speedometer(), ComputerSide.RIGHT, new Stressometer(),
                     ComputerSide.BACK, new SpeedController(), ComputerSide.BOTTOM, new SequencedGearshift(), ComputerSide.FRONT, new Station(),
                     ComputerSide.TOP, new Signal());

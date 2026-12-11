@@ -8,13 +8,12 @@ import type { Rule } from "../domain/rules.ts";
 const paths = {
   config: "/brain/config",
   rules: "/brain/rules",
-  admins: "/brain/admins",
 } as const;
 
 /**
  * Settings from `/brain/config`. `dump` is where excess goes: an inventory's peripheral name or a
- * side of the computer (unset: the only inventory attached). `range`, in blocks, limits admin
- * commands to players that close to a Player Detector. `paused` is set by `!pause`.
+ * side of the computer (unset: the only inventory attached). `range`, in blocks, limits
+ * commands that change things to players that close to a Player Detector. `paused` is set by `!pause`.
  */
 export interface Config {
   readonly dump: string | undefined;
@@ -40,12 +39,6 @@ export const defaultConfig: Config = {
   source: defaultSource,
   paused: false,
 };
-
-/** Who may change things: the owner, and admins (by UUID, with the name they had when added). */
-export interface Admins {
-  readonly owner: { readonly uuid: string; readonly name: string } | undefined;
-  readonly admins: ReadonlyMap<string, string>;
-}
 
 const field = <A>(value: Lua.LuaValue, key: string, decode: Lua.Decoder<A>) =>
   Option.getOrUndefined(Lua.at(value)(key, decode));
@@ -105,39 +98,10 @@ const loadRules = load(
   new Map<string, Rule>(),
 );
 
-const uuidOf = (raw: Lua.LuaValue) =>
-  Option.filter(
-    Lua.at(raw)("uuid", Lua.string),
-    (uuid) => uuid.length === 36 && uuid.charAt(8) === "-" && uuid.charAt(23) === "-",
-  );
+/** Everything saved: settings and rules (by `keyOf`). Missing or broken files give defaults. */
+export const loadAll = Effect.all({ config: loadConfig, rules: loadRules });
 
-const loadAdmins = load(
-  paths.admins,
-  (value): Admins => {
-    const owner = Option.getOrUndefined(
-      Lua.at(value)("owner", (raw) =>
-        Option.all({ uuid: uuidOf(raw), name: Lua.at(raw)("name", Lua.string) }),
-      ),
-    );
-
-    const admins = new Map<string, string>();
-
-    for (const [, item] of Lua.indexed(Lua.at(value)("admins", Lua.record).pipe(Option.getOrUndefined))) {
-      Option.map(
-        Option.all({ uuid: uuidOf(item), name: Lua.at(item)("name", Lua.string) }),
-        ({ uuid, name }) => admins.set(uuid, name),
-      );
-    }
-
-    return { owner, admins };
-  },
-  { owner: undefined, admins: new Map<string, string>() },
-);
-
-/** Everything saved: settings, rules (by `keyOf`) and admins. Missing or broken files give defaults. */
-export const loadAll = Effect.all({ config: loadConfig, rules: loadRules, admins: loadAdmins });
-
-/** Saves `/brain/config`, `/brain/rules` or `/brain/admins`. */
+/** Saves `/brain/config` or `/brain/rules`. */
 export const save = {
   config: (config: Config) =>
     Files.writeValue(paths.config, {
@@ -162,9 +126,4 @@ export const save = {
         paused: rule.paused ? true : undefined,
       })),
     ),
-  admins: (admins: Admins) =>
-    Files.writeValue(paths.admins, {
-      owner: admins.owner,
-      admins: [...admins.admins].map(([uuid, name]) => ({ uuid, name })),
-    }),
 };

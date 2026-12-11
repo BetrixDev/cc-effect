@@ -1,15 +1,18 @@
 import { ChatBox } from "@cc-effect/advanced-peripherals";
-import type { ChatMessage, TextComponent } from "@cc-effect/advanced-peripherals";
+import type { TextComponent } from "@cc-effect/advanced-peripherals";
 import { Peripheral } from "@cc-effect/cc";
+import { ClaimLink } from "@cc-effect/peripherals";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { parse } from "../commands/parse.ts";
-import type { Reply } from "./admins.ts";
+import type { Reply } from "./access.ts";
 import { runCommand } from "./commands.ts";
 import type { Network } from "./network.ts";
+import { logTo } from "./state.ts";
 import type { State } from "./state.ts";
 
 interface Outgoing {
@@ -36,19 +39,17 @@ const send = (box: ChatBox, outgoing: Outgoing) =>
       Effect.catch((error) => Effect.logWarning(`couldn't reply to ${outgoing.player}: ${error._tag}`)),
     );
 
-const remember = (ref: SubscriptionRef.SubscriptionRef<State>, message: ChatMessage) =>
-  SubscriptionRef.update(ref, (current) => {
-    const key = message.username.toLowerCase();
-
-    if (current.players.get(key)?.uuid === message.uuid) {
-      return current;
-    }
-
-    return {
-      ...current,
-      players: new Map([...current.players, [key, { uuid: message.uuid, name: message.username }]]),
-    };
-  });
+const reportClaim = (ref: SubscriptionRef.SubscriptionRef<State>, link: ClaimLink) =>
+  link.claim.pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () =>
+          logTo(ref, "The Claim Link isn't in a claimed chunk: nobody can use commands.", "orange"),
+        onSome: (claim) => logTo(ref, `Listening to players trusted by ${claim.team.name}`, "lightBlue"),
+      }),
+    ),
+    Effect.ignore,
+  );
 
 const firstRead = (ref: SubscriptionRef.SubscriptionRef<State>) =>
   Effect.race(
@@ -61,7 +62,8 @@ const firstRead = (ref: SubscriptionRef.SubscriptionRef<State>) =>
   );
 
 /**
- * Listens to chat on the Chat Box and runs every `!` command, replying to its sender alone.
+ * Runs every `!` command said by a player the Claim Link's claim trusts (nobody else is heard),
+ * replying to its sender alone through the Chat Box.
  * Commands wait for the first read of the network, so they see what it holds. Replies wait their
  * turn: the Chat Box takes one message a second.
  */
@@ -72,17 +74,20 @@ export const serveChat = (
 ) =>
   Effect.gen(function* () {
     const box = yield* Peripheral.find(ChatBox);
+    const link = yield* Peripheral.find(ClaimLink);
     const outbox = yield* Queue.unbounded<Outgoing>();
 
     yield* Effect.forkScoped(
       Stream.fromQueue(outbox).pipe(Stream.runForEach((outgoing) => send(box, outgoing))),
     );
 
-    yield* box.messages.pipe(
+    yield* reportClaim(ref, link);
+
+    yield* Effect.forkScoped(link.changes.pipe(Stream.runForEach(() => reportClaim(ref, link))));
+
+    yield* link.chat.pipe(
       Stream.runForEach((message) =>
         Effect.gen(function* () {
-          yield* remember(ref, message);
-
           const parsed = parse(message.message);
 
           if (parsed._tag === "NotCommand") {

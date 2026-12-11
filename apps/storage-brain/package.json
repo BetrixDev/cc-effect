@@ -2,7 +2,7 @@
   "name": "@cc-effect/storage-brain",
   "version": "0.0.0",
   "private": true,
-  "description": "Storage Brain: a CC: Tweaked computer that watches an ME or RS network, keeps stock between goals and limits set from chat, and shows it all on a monitor.",
+  "description": "Storage Brain: a CC: Tweaked computer that watches an ME or RS network, keeps stock between goals and limits set from chat by players its FTB claim trusts, and shows it all on a monitor.",
   "type": "module",
   "scripts": {
     "build": "cc-effect build",
@@ -13,6 +13,7 @@
   "dependencies": {
     "@cc-effect/advanced-peripherals": "workspace:*",
     "@cc-effect/cc": "workspace:*",
+    "@cc-effect/peripherals": "workspace:*",
     "@cc-effect/ui": "workspace:*",
     "effect": "catalog:"
   },

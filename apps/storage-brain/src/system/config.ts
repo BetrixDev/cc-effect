@@ -2,7 +2,7 @@ import { Inventory, Peripheral } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { ConfigKey } from "../commands/syntax.ts";
-import type { Reply } from "./admins.ts";
+import type { Reply } from "./access.ts";
 import { dumpTarget } from "./automation.ts";
 import { logTo } from "./state.ts";
 import type { State } from "./state.ts";

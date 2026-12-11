@@ -6,7 +6,6 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { ensureOwnerCode } from "./system/admins.ts";
 import { tick } from "./system/automation.ts";
 import { serveChat } from "./system/chat.ts";
 import { findNetwork } from "./system/network.ts";
@@ -32,20 +31,13 @@ const waitForNetwork = (ref: Ref) =>
     const problem = "No ME Bridge or RS Bridge found: attach one to this computer or its network.";
 
     return yield* findNetwork(config.bridge).pipe(
-      Effect.tapError(() =>
-        Effect.andThen(
-          SubscriptionRef.update(ref, (current) => withField(current, "problem", problem)),
-          ensureOwnerCode(ref),
-        ),
-      ),
+      Effect.tapError(() => SubscriptionRef.update(ref, (current) => withField(current, "problem", problem))),
       Effect.retry(Schedule.spaced("5 seconds")),
     );
   });
 
 const automate = (ref: Ref, network: Network) =>
   Effect.gen(function* () {
-    yield* ensureOwnerCode(ref);
-
     yield* tick(ref, network);
 
     const { config } = yield* SubscriptionRef.get(ref);
@@ -55,9 +47,13 @@ const automate = (ref: Ref, network: Network) =>
 
 const chat = (ref: Ref, network: Network) =>
   serveChat(ref, network, updateCommand(ref)).pipe(
-    Effect.catchTag("PeripheralNotFound", () =>
+    Effect.catchTag("PeripheralNotFound", (missing) =>
       Effect.andThen(
-        logTo(ref, "No Chat Box attached: commands are off until one is.", "orange"),
+        logTo(
+          ref,
+          `No ${missing.type === "chat_box" ? "Chat Box" : "Claim Link"} attached: commands are off until one is.`,
+          "orange",
+        ),
         Effect.sleep("10 seconds"),
       ),
     ),

@@ -29,13 +29,6 @@ export interface LogLine {
   readonly tone: Colour;
 }
 
-/** A pairing code on show: whoever types it in chat becomes the owner, or an admin. */
-export interface Pairing {
-  readonly code: string;
-  readonly role: "owner" | "admin";
-  readonly expiresAt: number;
-}
-
 /** What `!show` asked the monitor to show; `seq` changes with every `!show`. */
 export interface Shown {
   readonly kind: Kind | undefined;
@@ -55,6 +48,5 @@ export interface Report {
   readonly recent: ReadonlyArray<LogLine>;
   readonly log: ReadonlyArray<LogLine>;
   readonly automation: boolean;
-  readonly pairing: Pairing | undefined;
   readonly shown: Shown;
 }
