@@ -1,0 +1,43 @@
+subprojects {
+    apply plugin: "java"
+
+    version = rootProject.mod_version
+    group = rootProject.group
+
+    base {
+        archivesName = "${rootProject.mod_id}-${project.name}-${rootProject.minecraft_version}"
+    }
+
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(21)
+        withSourcesJar()
+    }
+
+    repositories {
+        mavenCentral()
+        maven { url = "https://maven.squiddev.cc"; content { includeGroup("cc.tweaked") } }
+        maven { url = "https://maven.ftb.dev/releases"; content { includeGroupAndSubgroups("dev.ftb") } }
+        maven { url = "https://maven.architectury.dev"; content { includeGroup("dev.architectury") } }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = "UTF-8"
+        options.release = 21
+    }
+
+    tasks.withType(ProcessResources).configureEach {
+        def props = [
+            mod_id: rootProject.mod_id,
+            mod_name: rootProject.mod_name,
+            version: rootProject.mod_version,
+            minecraft_version: rootProject.minecraft_version,
+            neoforge_version: rootProject.neoforge_version,
+            fabric_loader_version: rootProject.fabric_loader_version,
+            cct_version: rootProject.cct_version,
+        ]
+        inputs.properties(props)
+        filesMatching(["META-INF/neoforge.mods.toml", "fabric.mod.json"]) {
+            expand(props)
+        }
+    }
+}

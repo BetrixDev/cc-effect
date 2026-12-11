@@ -1,0 +1,53 @@
+plugins {
+    id "fabric-loom" version "1.20.1"
+}
+
+def common = project(":common")
+
+loom {
+    runs {
+        client {
+            client()
+            runDir "run/client"
+        }
+        server {
+            server()
+            runDir "run/server"
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    compileOnly common
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-core-api:${cct_version}"
+    modCompileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-common-api:${cct_version}"
+    modCompileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-fabric-api:${cct_version}"
+    modCompileOnly("dev.ftb.mods:ftb-chunks-fabric:${ftb_chunks_version}") { transitive = false }
+    modCompileOnly("dev.ftb.mods:ftb-teams-fabric:${ftb_teams_version}") { transitive = false }
+    modCompileOnly("dev.ftb.mods:ftb-library-fabric:${ftb_library_version}") { transitive = false }
+    compileOnly "org.jetbrains:annotations:26.0.2"
+
+    modLocalRuntime "cc.tweaked:cc-tweaked-${minecraft_version}-fabric:${cct_version}"
+    modLocalRuntime("dev.ftb.mods:ftb-chunks-fabric:${ftb_chunks_version}") { transitive = false }
+    modLocalRuntime("dev.ftb.mods:ftb-teams-fabric:${ftb_teams_version}") { transitive = false }
+    modLocalRuntime("dev.ftb.mods:ftb-library-fabric:${ftb_library_version}") { transitive = false }
+    modLocalRuntime "dev.architectury:architectury-fabric:${architectury_version}"
+}
+
+tasks.named("compileJava", JavaCompile) {
+    dependsOn(common.tasks.named("compileJava"))
+    source(common.sourceSets.main.allJava)
+}
+
+tasks.named("sourcesJar", Jar) {
+    from(common.sourceSets.main.allSource)
+}
+
+tasks.named("processResources", ProcessResources) {
+    from(common.sourceSets.main.resources)
+}

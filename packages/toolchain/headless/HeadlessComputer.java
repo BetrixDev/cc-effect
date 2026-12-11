@@ -149,6 +149,135 @@ public final class HeadlessComputer {
     }
 
     /**
+     * CC: Effect Peripherals' Stats Reader ({@code player_stats}): Steve (online), Alex and Herobrine
+     * (offline) with fixed stats, and a {@code kills} scoreboard objective.
+     */
+    public static final class StatsReader extends Fake {
+        private static final String STEVE = "00000000-0000-0000-0000-000000000001";
+        private static final String ALEX = "00000000-0000-0000-0000-000000000002";
+        private static final String HEROBRINE = "00000000-0000-0000-0000-000000000003";
+        private static final long UPDATED_AT = 1_765_000_000_000L;
+        private final Map<String, Map<String, Map<String, Integer>>> stats = new LinkedHashMap<>();
+
+        StatsReader() {
+            stats.put(STEVE, Map.of(
+                "minecraft:custom", Map.of("minecraft:play_time", 72_000, "minecraft:deaths", 3, "minecraft:walk_one_cm", 512_345),
+                "minecraft:mined", Map.of("minecraft:diamond_ore", 12)));
+            stats.put(ALEX, Map.of(
+                "minecraft:custom", Map.of("minecraft:play_time", 144_000, "minecraft:deaths", 3),
+                "minecraft:mined", Map.of("minecraft:diamond_ore", 30, "minecraft:deepslate_diamond_ore", 4)));
+            stats.put(HEROBRINE, Map.of("minecraft:custom", Map.of("minecraft:deaths", 9)));
+        }
+
+        @Override public String getType() { return "player_stats"; }
+
+        private static String nameOf(String uuid) { return uuid.equals(STEVE) ? "Steve" : uuid.equals(ALEX) ? "Alex" : "Herobrine"; }
+
+        private static String id(String id) { return id.indexOf(':') < 0 ? "minecraft:" + id : id; }
+
+        private String player(String player) throws LuaException {
+            for (var uuid : stats.keySet()) if (uuid.equals(player) || nameOf(uuid).equalsIgnoreCase(player)) return uuid;
+            throw new LuaException("unknown player: " + player);
+        }
+
+        private static String type(String type) throws LuaException {
+            var id = id(type);
+            if (!Set.of("minecraft:custom", "minecraft:mined", "minecraft:crafted", "minecraft:used", "minecraft:broken",
+                "minecraft:picked_up", "minecraft:dropped", "minecraft:killed", "minecraft:killed_by").contains(id)) {
+                throw new LuaException("unknown stat type: " + type);
+            }
+            return id;
+        }
+
+        private static Map<String, Object> page(List<Object[]> rows, Optional<Integer> limit, Optional<Integer> offset, long updatedAt) {
+            rows.sort((a, b) -> ((Long) b[1]).compareTo((Long) a[1]) != 0 ? ((Long) b[1]).compareTo((Long) a[1]) : ((String) a[0]).compareToIgnoreCase((String) b[0]));
+            var entries = new ArrayList<Map<String, Object>>();
+            int from = Math.min(offset.orElse(0), rows.size());
+            int to = Math.min(from + limit.orElse(10), rows.size());
+            int rank = 0;
+            for (int i = 0; i < rows.size(); i++) {
+                if (i == 0 || !rows.get(i)[1].equals(rows.get(i - 1)[1])) rank = i + 1;
+                if (i < from || i >= to) continue;
+                var row = rows.get(i);
+                entries.add(Map.of("rank", rank, "name", row[0], "uuid", row[2], "value", row[1], "online", row[3]));
+            }
+            return Map.of("entries", entries, "total", rows.size(), "updatedAt", updatedAt);
+        }
+
+        @LuaFunction public List<Map<String, Object>> getPlayers() {
+            var result = new ArrayList<Map<String, Object>>();
+            for (var uuid : List.of(ALEX, HEROBRINE, STEVE)) result.add(Map.of("name", nameOf(uuid), "uuid", uuid, "online", uuid.equals(STEVE)));
+            return result;
+        }
+
+        @LuaFunction public Map<String, Map<String, Integer>> getStats(String player) throws LuaException { return stats.get(player(player)); }
+
+        @LuaFunction public int getStat(String player, String type, String id) throws LuaException {
+            return stats.get(player(player)).getOrDefault(type(type), Map.of()).getOrDefault(id(id), 0);
+        }
+
+        @LuaFunction public List<String> getStatTypes() { return List.of("minecraft:custom", "minecraft:mined"); }
+
+        @LuaFunction public List<String> getStatIds(String type) throws LuaException {
+            var ids = new TreeSet<String>();
+            for (var player : stats.values()) ids.addAll(player.getOrDefault(type(type), Map.of()).keySet());
+            return new ArrayList<>(ids);
+        }
+
+        @LuaFunction public Map<String, Object> getLeaderboard(String type, String id, Optional<Integer> limit, Optional<Integer> offset) throws LuaException {
+            var t = type(type);
+            var rows = new ArrayList<Object[]>();
+            stats.forEach((uuid, player) -> {
+                long value = player.getOrDefault(t, Map.of()).getOrDefault(id(id), 0);
+                if (value > 0) rows.add(new Object[] { nameOf(uuid), value, uuid, uuid.equals(STEVE) });
+            });
+            return page(rows, limit, offset, UPDATED_AT);
+        }
+
+        @LuaFunction public long getUpdatedAt() { return UPDATED_AT; }
+
+        @LuaFunction(mainThread = true) public List<Map<String, Object>> getObjectives() {
+            return List.of(Map.of("name", "kills", "displayName", "Kills"));
+        }
+
+        @LuaFunction(mainThread = true) public Map<String, Object> getScoreLeaderboard(String objective, Optional<Integer> limit, Optional<Integer> offset) throws LuaException {
+            if (!objective.equals("kills")) throw new LuaException("unknown objective: " + objective);
+            var rows = new ArrayList<Object[]>();
+            rows.add(new Object[] { "Steve", 5L, STEVE, true });
+            rows.add(new Object[] { "Alex", 7L, ALEX, false });
+            rows.add(new Object[] { "#global", 0L, "", false });
+            return page(rows, limit, offset, UPDATED_AT);
+        }
+    }
+
+    /**
+     * CC: Effect Peripherals' Claim Link ({@code claim_link}) in a chunk claimed by Steve's party
+     * team: Steve owns it, Alex is an ally, Herobrine is a stranger.
+     */
+    public static final class ClaimLink extends Fake {
+        @Override public String getType() { return "claim_link"; }
+
+        @LuaFunction public String getProvider() { return "ftbchunks"; }
+
+        @LuaFunction(mainThread = true) public Map<String, Object> getClaim() {
+            return Map.of("claimed", true, "forceLoaded", false,
+                "team", Map.of("id", "11111111-2222-3333-4444-555555555555", "name", "Steve's Base", "color", 0x55FF55, "party", true));
+        }
+
+        @LuaFunction(mainThread = true) public List<Map<String, Object>> getMembers() {
+            return List.of(
+                Map.of("name", "Steve", "uuid", "00000000-0000-0000-0000-000000000001", "rank", "owner", "online", true),
+                Map.of("name", "Alex", "uuid", "00000000-0000-0000-0000-000000000002", "rank", "ally", "online", false));
+        }
+
+        @LuaFunction(mainThread = true) public boolean isTrusted(String player) throws LuaException {
+            if (player.equalsIgnoreCase("Steve") || player.equalsIgnoreCase("Alex")) return true;
+            if (player.equalsIgnoreCase("Herobrine")) return false;
+            throw new LuaException("unknown player: " + player);
+        }
+    }
+
+    /**
      * A 27-slot chest ({@code minecraft:chest}, also {@code inventory}) whose methods run on the main
      * thread, like a generic inventory in game. Holds cobblestone, a pickaxe and logs.
      */
@@ -2027,6 +2156,7 @@ public final class HeadlessComputer {
                 case "create-logistics" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new DisplayLink(), ComputerSide.RIGHT, new StockTicker(),
                     ComputerSide.BACK, new Packager(), ComputerSide.BOTTOM, new RedstoneRequester(), ComputerSide.FRONT, new TweakedController(),
                     ComputerSide.TOP, new NixieTube());
+                case "cceffect" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new StatsReader(), ComputerSide.RIGHT, new ClaimLink());
                 case "automata" -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Compass(), ComputerSide.RIGHT, new WeakAutomata(),
                     ComputerSide.BACK, new EndAutomata(), ComputerSide.BOTTOM, new HusbandryAutomata(), ComputerSide.FRONT, new Chunky());
                 default -> Map.<ComputerSide, Fake>of(ComputerSide.LEFT, new Chest(), ComputerSide.RIGHT, new Modem(), ComputerSide.BACK, new Speaker(),

@@ -1,0 +1,34 @@
+{
+    "peripherals": [
+        {
+            "type": "claim_link",
+            "methods": [
+                "getClaim",
+                "getMembers",
+                "getProvider",
+                "isTrusted"
+            ],
+            "events": [
+                "claim_changed",
+                "claim_chat"
+            ]
+        },
+        {
+            "type": "player_stats",
+            "methods": [
+                "getLeaderboard",
+                "getObjectives",
+                "getPlayers",
+                "getScoreLeaderboard",
+                "getStat",
+                "getStatIds",
+                "getStatTypes",
+                "getStats",
+                "getUpdatedAt"
+            ],
+            "events": [
+                "player_stats_updated"
+            ]
+        }
+    ]
+}

@@ -336,6 +336,26 @@
         "vitest": "catalog:",
       },
     },
+    "packages/peripherals": {
+      "name": "@cc-effect/peripherals",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
+      },
+    },
     "packages/protocol": {
       "name": "@cc-effect/protocol",
       "version": "0.0.0",
@@ -517,6 +537,8 @@
     "@cc-effect/example-storage": ["@cc-effect/example-storage@workspace:examples/storage"],
 
     "@cc-effect/example-turtle": ["@cc-effect/example-turtle@workspace:examples/turtle"],
+
+    "@cc-effect/peripherals": ["@cc-effect/peripherals@workspace:packages/peripherals"],
 
     "@cc-effect/protocol": ["@cc-effect/protocol@workspace:packages/protocol"],
 
@@ -1687,6 +1709,8 @@
     "@cc-effect/example-storage/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/example-turtle/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
+    "@cc-effect/peripherals/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/storage-brain/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 

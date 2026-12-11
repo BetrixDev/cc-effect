@@ -1,0 +1,62 @@
+plugins {
+    id "net.neoforged.moddev" version "2.0.150"
+}
+
+def common = project(":common")
+
+neoForge {
+    version = rootProject.neoforge_version
+
+    runs {
+        client {
+            client()
+            gameDirectory = file("run/client")
+        }
+        server {
+            server()
+            programArgument "--nogui"
+            gameDirectory = file("run/server")
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    compileOnly common
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-common-api:${cct_version}"
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-core-api:${cct_version}"
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-forge-api:${cct_version}"
+    compileOnly("dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
+    compileOnly "org.jetbrains:annotations:26.0.2"
+
+    localRuntime "cc.tweaked:cc-tweaked-${minecraft_version}-forge:${cct_version}"
+    localRuntime("dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}") { transitive = false }
+    localRuntime("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
+    localRuntime("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
+    localRuntime "dev.architectury:architectury-neoforge:${architectury_version}"
+}
+
+tasks.named("compileJava", JavaCompile) {
+    dependsOn(common.tasks.named("compileJava"))
+    source(common.sourceSets.main.allJava)
+}
+
+tasks.named("sourcesJar", Jar) {
+    from(common.sourceSets.main.allSource)
+}
+
+tasks.named("processResources", ProcessResources) {
+    from(common.sourceSets.main.resources)
+}
