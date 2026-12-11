@@ -8,6 +8,7 @@ modId = "${mod_id}"
 version = "${version}"
 displayName = "${mod_name}"
 authors = "cc-effect"
+displayURL = "https://cc-effect.com/docs/cc-effect-peripherals"
 description = '''
 CC: Tweaked peripherals for player statistics and leaderboards, and FTB Chunks claim awareness, with typed TypeScript handles in cc-effect.
 '''

@@ -1,119 +1,118 @@
 ---
 title: Stats Reader
-description: "Read every player's statistics, online or offline, and rank players by any of them or by a scoreboard objective."
+description: "Read every player's statistics, online or offline, and rank players by any stat or scoreboard objective."
 ---
 
-A Stats Reader reads the statistics Minecraft keeps for every player who has played on the server (play time, deaths, blocks mined, mobs killed and the rest of the Statistics screen) and the server's scoreboard objectives.
+A Stats Reader reads the statistics Minecraft keeps for every player who has played on the server (the numbers on the Statistics screen: play time, deaths, blocks mined, mobs killed and the rest) and the server's scoreboard objectives. Offline players count too.
 
-```ts
-import { CcRuntime, Peripheral } from "@cc-effect/cc";
-import { formatValue, PlayerStats, Stat } from "@cc-effect/peripherals";
-import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
+```lua
+local stats = peripheral.find("player_stats")
 
-const program = Effect.gen(function* () {
-  const stats = yield* Peripheral.find(PlayerStats);
-  const diamonds = Stat.mined("diamond_ore");
+while true do
+  local board = stats.getLeaderboard("mined", "diamond_ore", 5)
 
-  const show = Effect.gen(function* () {
-    const board = yield* stats.leaderboard(diamonds, { limit: 5 });
+  term.clear()
+  term.setCursorPos(1, 1)
 
-    for (const entry of board.entries) {
-      print(`${entry.rank}. ${entry.name} ${formatValue(diamonds, entry.value)}`);
-    }
-  });
+  for _, entry in ipairs(board.entries) do
+    print(entry.rank .. ". " .. entry.name .. " " .. entry.value)
+  end
 
-  yield* show;
-
-  yield* stats.updates.pipe(Stream.runForEach(() => show));
-});
-
-CcRuntime.runMain(program);
+  os.pullEvent("player_stats_updated")
+end
 ```
 
-## Players
+## Crafting
 
-`stats.players` lists everyone the Stats Reader knows, by name: players online now, and players who have played before and have a stats file in the world.
-
-```ts
-const players = yield* stats.players; // ReadonlyArray<{ name, uuid, online }>
-```
+<Recipe id="stats_reader" />
 
 ## Stats
 
-A stat is a type and an id within it, as on Minecraft's Statistics screen: `minecraft:custom` holds the general ones (`minecraft:play_time`, `minecraft:deaths`), and `minecraft:mined`, `minecraft:crafted`, `minecraft:used`, `minecraft:broken`, `minecraft:picked_up`, `minecraft:dropped`, `minecraft:killed` and `minecraft:killed_by` hold one per block, item or mob. `Stat` builds them; an id without a namespace gets `minecraft:`.
+A stat is a **type** and an **id**, as on the Statistics screen. `custom` holds the general stats, such as `play_time`, `deaths`, `mob_kills` and `walk_one_cm`. `mined`, `crafted`, `used`, `broken`, `picked_up`, `dropped`, `killed` and `killed_by` hold one stat per block, item or mob, with that block, item or mob's id (`diamond_ore`, `zombie`). Types and ids without a namespace get `minecraft:`.
 
-```ts
-Stat.playTime                 // { type: "minecraft:custom", id: "minecraft:play_time" }
-Stat.mined("diamond_ore")     // { type: "minecraft:mined", id: "minecraft:diamond_ore" }
-Stat.killed("creeper")
-Stat.custom("jump")
-```
+Values are as Minecraft stores them:
 
-`Stat` also names the common general stats: `playTime`, `deaths`, `mobKills`, `playerKills`, `walked`, `sprinted`, `jumps`, `damageDealt`, `damageTaken`, `fishCaught` and `timeSinceDeath`.
+| Stat                                                | Unit                       |
+| --------------------------------------------------- | -------------------------- |
+| `play_time`, `time_since_death`, other times        | Ticks (20 a second)        |
+| `walk_one_cm`, `sprint_one_cm`, other distances     | Centimetres                |
+| `damage_dealt`, `damage_taken`                      | Tenths of a health point   |
+| Everything else                                     | A count                    |
 
-One player's value, by name or UUID, is `0` if they never did it:
-
-```ts
-const deaths = yield* stats.stat("Steve", Stat.deaths); // number
-const all = yield* stats.stats("Steve"); // every non-zero stat, by type then id
-```
-
-`stats.statTypes` and `stats.statIds(type)` list the types and ids at least one player has a value for, for a picker.
+Stats are read once a minute, and shortly after a player logs out, so new values show up within a minute.
 
 ## Leaderboards
 
-`stats.leaderboard` ranks players with a non-zero value, highest first. Tied values share a rank (1, 2, 2, 4). It gives 10 entries unless you ask for a page:
+Leaderboards list players with a value above zero, highest first. Players with the same value share a rank, and the next rank skips (1, 2, 2, 4). They have this shape:
 
-```ts
-const board = yield* stats.leaderboard(Stat.deaths, { limit: 5, offset: 5 }); // the 6th to 10th
-```
-
-```ts
-interface Leaderboard {
-  readonly entries: ReadonlyArray<LeaderboardEntry>; // rank, name, uuid (an Option), value, online
-  readonly total: number; // entries in the whole board
-  readonly updatedAt: number; // when the stats were read, ms since the epoch
+```lua
+{
+  entries = {
+    { rank = 1, name = "Alex", uuid = "…", value = 30, online = false },
+    { rank = 2, name = "Steve", uuid = "…", value = 12, online = true },
+  },
+  total = 2,            -- entries in the whole leaderboard
+  updatedAt = 1765400000000, -- when the stats were read, ms since the epoch
 }
 ```
 
-## Scoreboards
+`limit` (default 10) and `offset` (default 0) page through it: `getLeaderboard("custom", "deaths", 10, 10)` gives ranks 11 to 20.
 
-Scoreboard objectives rank the same way, zero and negative scores included. Scores held by names that aren't players, such as `#global`, have no UUID.
+## Methods
 
-```ts
-const objectives = yield* stats.objectives; // ReadonlyArray<{ name, displayName }>
-const kills = yield* stats.scoreLeaderboard("kills", { limit: 5 });
+Players are a name or a UUID. A call that can't find what it's given throws an error: catch it with `pcall`.
+
+### `getPlayers()`
+
+Everyone the Stats Reader knows, sorted by name: `{ { name, uuid, online }, … }`.
+
+### `getStat(player, type, id)`
+
+One player's value for one stat, `0` if they never did it.
+
+### `getStats(player)`
+
+All of one player's stats above zero, by type then id: `{ ["minecraft:custom"] = { ["minecraft:deaths"] = 3 } }`.
+
+### `getStatTypes()`
+
+The stat types at least one player has a value for.
+
+### `getStatIds(type)`
+
+The ids of `type` at least one player has a value for, for a picker.
+
+### `getLeaderboard(type, id, limit, offset)`
+
+Players ranked by one stat. `limit` and `offset` are optional.
+
+### `getObjectives()`
+
+The scoreboard's objectives: `{ { name, displayName }, … }`.
+
+### `getScoreLeaderboard(objective, limit, offset)`
+
+Players ranked by one scoreboard objective, in the same shape as `getLeaderboard`. Zero and negative scores are included. Scores held by names that aren't players, such as `#global`, have `uuid = ""`. `updatedAt` is now, since scores are read live.
+
+### `getUpdatedAt()`
+
+When the stats were last read, in milliseconds since the epoch; `0` before the first read.
+
+## Events
+
+### `player_stats_updated`
+
+Fired after each read of the stats. Arguments: the Stats Reader's name, and the new `updatedAt`.
+
+```lua
+local _, name, updatedAt = os.pullEvent("player_stats_updated")
 ```
 
-An objective that doesn't exist fails with `UnknownObjective`.
+## Errors
 
-## Showing values
-
-Minecraft stores times in ticks, distances in centimetres and damage in tenths of a health point. `formatValue` shows a stat's value in its unit:
-
-```ts
-formatValue(Stat.playTime, 144_000); // "2h 0m"
-formatValue(Stat.walked, 512_345); // "5.1 km"
-formatValue(Stat.mined("stone"), 1_234_567); // "1,234,567"
-```
-
-`unitOf`, `formatDuration`, `formatDistance` and `formatCount` are there for your own layouts.
-
-## Updates
-
-The mod rereads stats every 60 seconds, and shortly after a player logs out. `stats.updates` emits the new `updatedAt` after each read, and `stats.updatedAt` is the latest one (0 before the first read). Stats a player earns between reads show up at the next one.
-
-## Server settings
-
-The server's `config/cceffect.json` decides what the Stats Reader shows:
-
-| Setting                 | Default | Means                                                          |
-| ----------------------- | ------- | -------------------------------------------------------------- |
-| `includeOfflinePlayers` | `true`  | List players who aren't online                                 |
-| `refreshSeconds`        | `60`    | How often stats are reread                                     |
-| `hiddenPlayers`         | `[]`    | Names or UUIDs never listed                                    |
-| `deniedStatTypes`       | `[]`    | Stat types never shown, e.g. `"minecraft:custom"`              |
-| `deniedStats`           | `[]`    | Single stats never shown, as `"type/id"`                       |
-
-A hidden stat type fails with `UnknownStatType`.
+| Error                       | When                                                     |
+| --------------------------- | -------------------------------------------------------- |
+| `unknown player: <player>`  | No player by that name or UUID, or the server hides them |
+| `unknown stat type: <type>` | No stat type by that id                                  |
+| `stat type not available: <type>` | The server hides that stat type                    |
+| `unknown objective: <name>` | No scoreboard objective by that name                     |

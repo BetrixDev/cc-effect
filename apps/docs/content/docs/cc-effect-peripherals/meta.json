@@ -3,5 +3,5 @@
   "description": "Stats & claim blocks",
   "icon": "/images/cc-effect-peripherals/icon.png",
   "root": true,
-  "pages": ["index", "stats-reader", "claim-link"]
+  "pages": ["index", "stats-reader", "claim-link", "server-config", "typescript"]
 }

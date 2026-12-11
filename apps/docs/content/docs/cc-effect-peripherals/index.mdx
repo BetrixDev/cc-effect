@@ -1,78 +1,37 @@
 ---
 title: "CC: Effect Peripherals"
-description: "Blocks for CC: Tweaked computers that read every player's statistics and know which FTB Chunks claim they stand in."
+description: "A Minecraft mod with blocks for CC: Tweaked computers: every player's statistics, and FTB Chunks claims."
 ---
 
-CC: Effect Peripherals is a mod for Minecraft 1.21.1, on NeoForge and Fabric, that adds two blocks for CC: Tweaked computers. A **Stats Reader** reads the statistics Minecraft keeps for every player, online or not, and ranks players by any of them. A **Claim Link** knows which FTB Chunks claim it stands in, which players that claim's team trusts, and hears chat from only those players. `@cc-effect/peripherals` gives both a typed handle: calls are `Effect`s, events are `Stream`s, and an unknown player, stat or objective is a typed error.
+CC: Effect Peripherals is a mod for Minecraft 1.21.1, on NeoForge and Fabric, that adds two blocks for CC: Tweaked computers:
 
-```ts
-import { CcRuntime, Peripheral } from "@cc-effect/cc";
-import { ClaimLink, formatValue, PlayerStats, Stat } from "@cc-effect/peripherals";
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
+- A **Stats Reader** reads the statistics Minecraft keeps for every player who has played on the server, online or not, along with scoreboard objectives, and ranks players by any of them.
+- A **Claim Link** knows which FTB Chunks claim it stands in and which players that claim's team trusts, and passes the computer chat from only those players.
 
-const program = Effect.gen(function* () {
-  const stats = yield* Peripheral.find(PlayerStats);
-  const link = yield* Peripheral.find(ClaimLink);
+```lua
+local stats = peripheral.find("player_stats")
+local board = stats.getLeaderboard("custom", "deaths", 3)
 
-  const top = yield* stats.leaderboard(Stat.playTime, { limit: 3 });
-
-  for (const entry of top.entries) {
-    print(`${entry.rank}. ${entry.name} ${formatValue(Stat.playTime, entry.value)}`);
-  }
-
-  const claim = yield* link.claim;
-
-  print(
-    Option.match(claim, {
-      onNone: () => "Not in a claim",
-      onSome: ({ team }) => `In ${team.name}'s claim`,
-    }),
-  );
-});
-
-CcRuntime.runMain(program);
+for _, entry in ipairs(board.entries) do
+  print(entry.rank .. ". " .. entry.name .. ": " .. entry.value .. " deaths")
+end
 ```
-
-The mod needs CC: Tweaked 1.122 or newer. FTB Chunks and FTB Teams are optional: without them the Stats Reader works as usual and the Claim Link reports that nothing is claimed.
 
 ## Installing
 
-Put the mod's jar for your loader in the `mods` folder of the server (and of each player's game, since the blocks have models). It isn't on a mod site yet: build it from the repository with `./gradlew build` in `mod/`, which writes `neoforge/build/libs/` and `fabric/build/libs/`.
+The mod needs CC: Tweaked 1.122 or newer. FTB Chunks and FTB Teams are optional: without them the Stats Reader works as usual, and the Claim Link reports that nothing is claimed and passes on no chat.
 
-Then add the package to your project:
+Put the jar for your loader in the `mods` folder of the server and of every player's game. It isn't on a mod site yet: build it from [the repository](https://github.com/BetrixDev/cc-effect) with `./gradlew build` in `mod/`, which writes the jars to `neoforge/build/libs/` and `fabric/build/libs/`.
 
-```sh
-bun add @cc-effect/peripherals
-```
+## The blocks
 
-It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already has.
+Both are crafted from a Wired Modem and are in the Functional Blocks tab of the creative menu. Attach one to a computer by placing it against the computer, or by connecting it with wired modems like any peripheral.
 
-## The peripherals
+| Block                                                    | Peripheral type | Use it for                                    |
+| -------------------------------------------------------- | --------------- | --------------------------------------------- |
+| [Stats Reader](/docs/cc-effect-peripherals/stats-reader) | `player_stats`  | Leaderboards, player stats, scoreboards       |
+| [Claim Link](/docs/cc-effect-peripherals/claim-link)     | `claim_link`    | Claim and team info, chat from trusted players |
 
-| Kind          | Block        | Page                                          |
-| ------------- | ------------ | --------------------------------------------- |
-| `PlayerStats` | Stats Reader | [Stats Reader](/docs/cc-effect-peripherals/stats-reader) |
-| `ClaimLink`   | Claim Link   | [Claim Link](/docs/cc-effect-peripherals/claim-link)     |
+Server owners decide what the blocks show in [Server config](/docs/cc-effect-peripherals/server-config). cc-effect programs get typed handles for both blocks: see [From TypeScript](/docs/cc-effect-peripherals/typescript).
 
-Both are found and wrapped like any peripheral: see [Peripherals](/docs/cc/peripherals).
-
-## Errors
-
-Every call can fail with `PeripheralFailure` when the block is removed or the call fails. Calls that take a name fail with an error named for what wasn't found:
-
-| Error              | When                                                                  |
-| ------------------ | --------------------------------------------------------------------- |
-| `UnknownPlayer`    | No online player, and no player with stats on this server, by that name or UUID |
-| `UnknownStatType`  | No stat type by that id, or the server's config hides it              |
-| `UnknownObjective` | No scoreboard objective by that name                                  |
-
-```ts
-yield* stats.stat("Steve", Stat.deaths).pipe(
-  Effect.catchTag("UnknownPlayer", () => Effect.succeed(0)),
-);
-```
-
-## Events
-
-Each block's events carry its own name, so `stats.updates` and `link.chat` only hear the block they came from. With two Claim Links attached, a message from a trusted player arrives once on each.
+For a ready-made leaderboard on a monitor, install the [Leaderboard](/docs/programs/leaderboard) program.

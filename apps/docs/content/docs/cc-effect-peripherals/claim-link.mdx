@@ -3,89 +3,77 @@ title: Claim Link
 description: "Know which FTB Chunks claim a computer stands in, who its team trusts, and hear chat from only those players."
 ---
 
-A Claim Link knows which FTB Chunks claim it stands in, which players that claim's FTB Teams team trusts, and hears chat from only those players. Place it in the claim, next to the computer.
+A Claim Link knows which FTB Chunks claim it stands in and which players that claim's FTB Teams team trusts, and it passes the computer chat from only those players. Place it inside the claim, attached to the computer.
 
-```ts
-import { CcRuntime, Peripheral } from "@cc-effect/cc";
-import { ClaimLink } from "@cc-effect/peripherals";
-import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
+```lua
+local link = peripheral.find("claim_link")
 
-const program = Effect.gen(function* () {
-  const link = yield* Peripheral.find(ClaimLink);
+while true do
+  local _, _, name, uuid, message = os.pullEvent("claim_chat")
 
-  yield* link.chat.pipe(
-    Stream.filter(({ message }) => message === "!lights"),
-    Stream.runForEach(({ username }) =>
-      Effect.sync(() => {
-        redstone.setOutput("back", !redstone.getOutput("back"));
-        print(`${username} toggled the lights`);
-      }),
-    ),
-  );
-});
-
-CcRuntime.runMain(program);
+  if message == "!lights" then
+    redstone.setOutput("back", not redstone.getOutput("back"))
+    print(name .. " toggled the lights")
+  end
+end
 ```
 
-It needs FTB Chunks and FTB Teams on the server. Without them, `link.provider` is `"none"`, the chunk always reads as unclaimed and no chat arrives.
+It needs FTB Chunks and FTB Teams on the server. Without them, `getProvider()` gives `"none"`, the chunk always reads as unclaimed, and no chat arrives.
 
-## The claim
+## Crafting
 
-`link.claim` is the claim of the chunk the Claim Link is in, or `None` if nobody claimed it:
+<Recipe id="claim_link" />
 
-```ts
-const claim = yield* link.claim; // Option<Claim>
+## Who is trusted
 
-// Claim: { team: { id, name, color, party }, forceLoaded }
-```
+A player the claim trusts is a member of the team that claimed the Claim Link's chunk: its owner, officers and members. Allies count too, unless the server turns `chatIncludesAllies` off in its [config](/docs/cc-effect-peripherals/server-config). Change who that is with FTB Teams, as usual; the Claim Link checks on every message.
 
-`color` is the team's colour as `0xRRGGBB`. `party` is `true` for a party team and `false` for one player's own team or a server team. The claim is looked up on every call, never remembered, so a claim made or lost after the block was placed counts at once.
+Only the Claim Link's own chunk counts. The computer next to it can stand in a different chunk, or a different claim.
 
-## Members
+## Methods
 
-`link.members` lists the team's members and allies, empty when the chunk isn't claimed:
+### `getProvider()`
 
-```ts
-const members = yield* link.members; // ReadonlyArray<{ name, uuid, rank, online }>
-```
+The claims mod in use: `"ftbchunks"`, or `"none"`.
 
-`rank` is `owner`, `officer`, `member` or `ally`.
+### `getClaim()`
 
-## Trust
+The claim of the Claim Link's chunk:
 
-A player the claim trusts is a member of its team, or an ally if the server counts allies (`chatIncludesAllies` in `config/cceffect.json`, on by default):
-
-```ts
-const trusted = yield* link.isTrusted("Alex"); // boolean
-```
-
-It takes a name or a UUID. A name must belong to a player who is online or has played on the server before; any other name fails with `UnknownPlayer`.
-
-## Chat
-
-`link.chat` is a `Stream` of what trusted players say. Everyone else, and every message when the chunk isn't claimed, is left out.
-
-```ts
-interface ClaimChatMessage {
-  readonly username: string;
-  readonly uuid: string;
-  readonly message: string;
+```lua
+{ claimed = false }
+-- or
+{
+  claimed = true,
+  team = { id = "…", name = "Steve's Base", color = 0x55FF55, party = true },
+  forceLoaded = false,
 }
 ```
 
-Messages a mod cancels before they reach chat don't arrive. With two Claim Links attached, each message arrives once on each.
+`color` is the team's colour as `0xRRGGBB`. `party` is `true` for a party team, and `false` for one player's own team or a server team.
 
-## Claim changes
+### `getMembers()`
 
-`link.changes` emits when the chunk is claimed, unclaimed or changes hands, checked once a second while a computer is attached:
+The claim team's members and allies, empty when the chunk isn't claimed: `{ { name, uuid, rank, online }, … }`. `rank` is `"owner"`, `"officer"`, `"member"` or `"ally"`.
 
-```ts
-yield* link.changes.pipe(
-  Stream.runForEach(({ claimed }) => Effect.sync(() => print(claimed ? "Claimed" : "Unclaimed"))),
-);
+### `isTrusted(player)`
+
+Whether the claim trusts a player, by name or UUID. A name must belong to a player who is online or has played on the server; any other name throws `unknown player: <name>`.
+
+## Events
+
+### `claim_chat`
+
+A trusted player said something in chat. Arguments: the Claim Link's name, the player's name, their UUID, and the message. Messages another mod cancels don't arrive. With two Claim Links attached, each message arrives once from each.
+
+```lua
+local _, link, name, uuid, message = os.pullEvent("claim_chat")
 ```
 
-## Limits
+### `claim_changed`
 
-Only the Claim Link's own chunk counts: the computer next to it can stand in another chunk or claim. FTB Chunks is the only claims mod it reads for now.
+The chunk was claimed, unclaimed, or changed hands. Arguments: the Claim Link's name, and whether the chunk is claimed now. The Claim Link checks once a second while a computer is attached.
+
+```lua
+local _, link, claimed = os.pullEvent("claim_changed")
+```

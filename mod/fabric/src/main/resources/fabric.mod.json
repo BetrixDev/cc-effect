@@ -5,6 +5,11 @@
   "name": "${mod_name}",
   "description": "CC: Tweaked peripherals for player statistics and leaderboards, and FTB Chunks claim awareness, with typed TypeScript handles in cc-effect.",
   "authors": ["cc-effect"],
+  "contact": {
+    "homepage": "https://cc-effect.com/docs/cc-effect-peripherals",
+    "sources": "https://github.com/BetrixDev/cc-effect",
+    "issues": "https://github.com/BetrixDev/cc-effect/issues"
+  },
   "license": "All-Rights-Reserved",
   "icon": "assets/cceffect/icon.png",
   "environment": "*",
