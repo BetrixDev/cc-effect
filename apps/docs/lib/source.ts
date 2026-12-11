@@ -24,7 +24,7 @@ const imageIcon = <T extends { icon?: unknown }>(node: T): T => {
     node.icon = createElement("img", {
       src: node.icon,
       alt: "",
-      style: { imageRendering: "pixelated", width: "100%", height: "100%" },
+      style: { width: "100%", height: "100%" },
     });
   }
 
