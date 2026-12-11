@@ -1,0 +1,32 @@
+{
+  "name": "@cc-effect/leaderboard",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Leaderboard: a CC: Tweaked computer that shows who leads the server in play time, deaths, mining and more, from a CC: Effect Peripherals Stats Reader, on a monitor.",
+  "type": "module",
+  "scripts": {
+    "build": "cc-effect build",
+    "dev": "cc-effect dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "@cc-effect/peripherals": "workspace:*",
+    "@cc-effect/ui": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cc-effect/cli": "workspace:*",
+    "@cc-effect/toolchain": "workspace:*",
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@jackmacwindows/cc-types": "catalog:",
+    "@jackmacwindows/craftos-types": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript-to-lua/language-extensions": "catalog:",
+    "lua-types": "catalog:",
+    "typescript": "6.0.2",
+    "vitest": "catalog:"
+  }
+}

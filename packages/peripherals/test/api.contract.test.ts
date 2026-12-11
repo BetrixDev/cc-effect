@@ -40,6 +40,7 @@ describe("the TypeScript wrappers match mod/api.json", () => {
       expect([...called].toSorted((a, b) => a.localeCompare(b))).toStrictEqual(
         [...(peripheral?.methods ?? [])].toSorted((a, b) => a.localeCompare(b)),
       );
+
       expect([...events].toSorted((a, b) => a.localeCompare(b))).toStrictEqual(
         [...(peripheral?.events ?? [])].toSorted((a, b) => a.localeCompare(b)),
       );

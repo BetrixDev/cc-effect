@@ -39,8 +39,10 @@ const refine = (peripheral: string, error: Peripheral.PeripheralFailure): Periph
   }
 
   const player = subject(error.message, "unknown player: ");
+
   const type =
     subject(error.message, "unknown stat type: ") ?? subject(error.message, "stat type not available: ");
+
   const objective = subject(error.message, "unknown objective: ");
 
   return player !== undefined
