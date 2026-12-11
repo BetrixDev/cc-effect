@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@cc-effect/leaderboard": "workspace:*",
     "animejs": "^5.0.0",
     "cn": "^0.5.2",
     "fumadocs-core": "16.19.11",

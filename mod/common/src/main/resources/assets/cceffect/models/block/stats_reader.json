@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_bottom_top", "textures": { "top": "cceffect:block/stats_reader_top", "bottom": "cceffect:block/peripheral_bottom", "side": "cceffect:block/stats_reader_side" } }

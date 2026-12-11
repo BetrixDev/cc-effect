@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["IPI", "RMR", "IGI"],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "P": { "item": "minecraft:map" },
+    "R": { "item": "minecraft:redstone" },
+    "M": { "item": "computercraft:wired_modem" },
+    "G": { "item": "minecraft:gold_ingot" }
+  },
+  "result": { "id": "cceffect:claim_link", "count": 1 }
+}

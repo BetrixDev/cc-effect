@@ -1,0 +1,37 @@
+---
+title: "CC: Effect Peripherals"
+description: "A Minecraft mod with blocks for CC: Tweaked computers: every player's statistics, and FTB Chunks claims."
+---
+
+CC: Effect Peripherals is a mod for Minecraft 1.21.1, on NeoForge and Fabric, that adds two blocks for CC: Tweaked computers:
+
+- A **Stats Reader** reads the statistics Minecraft keeps for every player who has played on the server, online or not, along with scoreboard objectives, and ranks players by any of them.
+- A **Claim Link** knows which FTB Chunks claim it stands in and which players that claim's team trusts, and passes the computer chat from only those players.
+
+```lua
+local stats = peripheral.find("player_stats")
+local board = stats.getLeaderboard("custom", "deaths", 3)
+
+for _, entry in ipairs(board.entries) do
+  print(entry.rank .. ". " .. entry.name .. ": " .. entry.value .. " deaths")
+end
+```
+
+## Installing
+
+The mod needs CC: Tweaked 1.122 or newer. FTB Chunks and FTB Teams are optional: without them the Stats Reader works as usual, and the Claim Link reports that nothing is claimed and passes on no chat.
+
+Put the jar for your loader in the `mods` folder of the server and of every player's game. It isn't on a mod site yet: build it from [the repository](https://github.com/BetrixDev/cc-effect) with `./gradlew build` in `mod/`, which writes the jars to `neoforge/build/libs/` and `fabric/build/libs/`.
+
+## The blocks
+
+Both are crafted from a Wired Modem and are in the Functional Blocks tab of the creative menu. Attach one to a computer by placing it against the computer, or by connecting it with wired modems like any peripheral.
+
+| Block                                                    | Peripheral type | Use it for                                    |
+| -------------------------------------------------------- | --------------- | --------------------------------------------- |
+| [Stats Reader](/docs/cc-effect-peripherals/stats-reader) | `player_stats`  | Leaderboards, player stats, scoreboards       |
+| [Claim Link](/docs/cc-effect-peripherals/claim-link)     | `claim_link`    | Claim and team info, chat from trusted players |
+
+Server owners decide what the blocks show in [Server config](/docs/cc-effect-peripherals/server-config). cc-effect programs get typed handles for both blocks: see [From TypeScript](/docs/cc-effect-peripherals/typescript).
+
+For a ready-made leaderboard on a monitor, install the [Leaderboard](/docs/programs/leaderboard) program.

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["IBI", "RMR", "IGI"],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "B": { "item": "minecraft:writable_book" },
+    "R": { "item": "minecraft:redstone" },
+    "M": { "item": "computercraft:wired_modem" },
+    "G": { "item": "minecraft:gold_ingot" }
+  },
+  "result": { "id": "cceffect:stats_reader", "count": 1 }
+}

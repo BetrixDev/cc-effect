@@ -5,7 +5,7 @@ import { kinds, plural } from "../domain/kinds.ts";
 import type { Kind } from "../domain/kinds.ts";
 import type { Rule } from "../domain/rules.ts";
 import type { Status } from "../domain/status.ts";
-import type { Reply } from "./admins.ts";
+import type { Reply } from "./access.ts";
 import { countOf, nameOf } from "./reporting.ts";
 import type { State } from "./state.ts";
 
@@ -136,12 +136,6 @@ export const help = (topic: string | undefined): ReadonlyArray<Reply> => {
           ...(entry.topic === "set" || entry.topic === "craft" || entry.topic === "dump"
             ? [line(amountsHelp, "gray")]
             : []),
-          line(
-            entry.role === "anyone"
-              ? "Anyone can use it."
-              : `Only for the ${entry.role === "owner" ? "owner" : "owner and admins"}.`,
-            "gray",
-          ),
         ];
   }
 

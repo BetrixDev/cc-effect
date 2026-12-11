@@ -136,7 +136,8 @@ const eventLine = ({ at, event: [name, ...params] }: ScheduledEvent) =>
  * on every side, the monitor's included (a speedometer, a stressometer, a speed controller, a
  * sequenced gearshift, a train station and a train signal on `top`), and `"create-logistics"` a
  * display link, a stock ticker, a packager, a redstone requester, a tweaked controller and a nixie
- * tube on `top`. `monitorSize` is the monitor's size at text scale 1 (39x12 by
+ * tube on `top`; `"cceffect"` attaches CC: Effect Peripherals fakes (a Stats Reader on `left`, a
+ * Claim Link on `right`). `monitorSize` is the monitor's size at text scale 1 (39x12 by
  * default); `files` are written onto the computer (path to text) before it starts; `detach` removes the peripheral on a side at
  * that many ms of game time, counted like events.
  */
@@ -155,6 +156,7 @@ export const runOnCraftOS = async (
       | "brain-ap08"
       | "create"
       | "create-logistics"
+      | "cceffect"
       | undefined;
     readonly monitorSize?: readonly [width: number, height: number] | undefined;
     readonly files?: Readonly<Record<string, string>> | undefined;

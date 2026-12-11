@@ -1,7 +1,7 @@
 import { Raw } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { Reply } from "./admins.ts";
+import type { Reply } from "./access.ts";
 import { logTo } from "./state.ts";
 import type { State } from "./state.ts";
 
@@ -50,8 +50,8 @@ const download = (url: string) =>
 
 /**
  * `!update`: downloads the installer from the configured source and, a few seconds later (once
- * the reply is sent), runs it to fetch the latest Storage Brain and reboot. Settings, rules and
- * admins stay.
+ * the reply is sent), runs it to fetch the latest Storage Brain and reboot. Settings and rules
+ * stay.
  */
 export const updateCommand = (
   ref: SubscriptionRef.SubscriptionRef<State>,

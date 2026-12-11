@@ -2,13 +2,13 @@ import type { CraftingJob } from "@cc-effect/advanced-peripherals";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { Colour } from "../board/segments.ts";
-import type { LogLine, Pairing, Shown } from "../board/report.ts";
+import type { LogLine, Shown } from "../board/report.ts";
 import type { Snapshot } from "../domain/inventory.ts";
 import type { Kind } from "../domain/kinds.ts";
 import type { Counts } from "../domain/rates.ts";
 import type { Rule } from "../domain/rules.ts";
 import type { Status } from "../domain/status.ts";
-import type { Admins, Config } from "./store.ts";
+import type { Config } from "./store.ts";
 
 /** A crafting job Storage Brain started, for a rule (`ruleKey`) or for a player's `!craft`. */
 export interface Tracked {
@@ -26,8 +26,6 @@ export interface Tracked {
 export interface State {
   readonly config: Config;
   readonly rules: ReadonlyMap<string, Rule>;
-  readonly admins: Admins;
-  readonly players: ReadonlyMap<string, { readonly uuid: string; readonly name: string }>;
   readonly snapshot: Snapshot | undefined;
   readonly problem: string | undefined;
   readonly history: ReadonlyArray<Counts>;
@@ -42,7 +40,6 @@ export interface State {
   readonly recent: ReadonlyArray<LogLine>;
   readonly log: ReadonlyArray<LogLine>;
   readonly shown: Shown;
-  readonly pairing: Pairing | undefined;
   readonly echo: boolean;
 }
 
@@ -50,10 +47,8 @@ export interface State {
 export const initialState = (saved: {
   readonly config: Config;
   readonly rules: ReadonlyMap<string, Rule>;
-  readonly admins: Admins;
 }): State => ({
   ...saved,
-  players: new Map(),
   snapshot: undefined,
   problem: undefined,
   history: [],
@@ -65,7 +60,6 @@ export const initialState = (saved: {
   recent: [],
   log: [],
   shown: { kind: undefined, filter: "", seq: 0 },
-  pairing: undefined,
   echo: true,
 });
 

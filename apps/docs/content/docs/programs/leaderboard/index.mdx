@@ -1,0 +1,32 @@
+---
+title: Leaderboard
+description: "Shows who leads the server in play time, deaths, mining and more, on a monitor."
+---
+
+The Leaderboard ranks every player who has played on the server, online or not, and cycles through boards on a monitor: play time, deaths, mobs killed, diamond ore mined and distance walked to start with. Add any stat or scoreboard objective with one command.
+
+## Setup
+
+Place these against an **Advanced Computer**, or connect them with wired modems:
+
+- **Stats Reader**, from the [CC: Effect Peripherals](/docs/cc-effect-peripherals) mod
+- **Advanced Monitor**, 3 or more blocks wide
+- **Claim Link**, only to list just your FTB team (see [team only](/docs/programs/leaderboard/commands#team-only))
+
+Then run this on the computer:
+
+```
+wget run https://cc-effect.com/programs/leaderboard/install.lua
+```
+
+It starts right away, and again whenever the computer reboots. Each board stays up for 15 seconds; touch the title bar on the monitor to skip to the next one. Online players' names are green.
+
+Stats are reread every minute, so new deaths and kills show up within one.
+
+## Updating
+
+```
+wget run https://cc-effect.com/programs/leaderboard/install.lua update
+```
+
+Your boards and settings are kept.

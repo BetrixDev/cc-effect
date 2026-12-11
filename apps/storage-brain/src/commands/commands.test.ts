@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { entries, helpFor } from "./help.ts";
 import { parse } from "./parse.ts";
-import { roleFor } from "./syntax.ts";
+import { changes } from "./syntax.ts";
 import type { Command } from "./syntax.ts";
 
 const command = (message: string): Command => {
@@ -142,9 +142,6 @@ describe("parse", () => {
     expect(command("!show fluids")).toStrictEqual({ _tag: "Show", kind: "fluid", filter: "" });
     expect(command("!show iron ore")).toStrictEqual({ _tag: "Show", kind: undefined, filter: "iron ore" });
     expect(command("!show clear")).toStrictEqual({ _tag: "Show", kind: undefined, filter: "" });
-    expect(command("!admin claim 482913")).toStrictEqual({ _tag: "AdminClaim", code: "482913" });
-    expect(command("!admin add Alex")).toStrictEqual({ _tag: "AdminAdd", player: "alex" });
-    expect(command("!admin")).toStrictEqual({ _tag: "AdminList" });
     expect(command("!config")).toStrictEqual({ _tag: "ConfigShow" });
     expect(command("!config range off")).toStrictEqual({ _tag: "ConfigSet", key: "range", value: "off" });
     expect(command("!update")).toStrictEqual({ _tag: "Update" });
@@ -155,13 +152,19 @@ describe("parse", () => {
     expect(parse("!!!")._tag).toBe("NotCommand");
     expect(command("$!status")).toStrictEqual({ _tag: "Status" });
     expect(invalid("!frobnicate")).toBe("Unknown command !frobnicate. Try !help.");
+
+    expect(invalid("!admin add Alex")).toBe(
+      "There are no admins: everyone the Claim Link's claim trusts can use me.",
+    );
+
     expect(invalid("!pause stone")).toBe("To pause one rule, use !item pause <id>. Usage: !pause | !resume");
   });
 
-  it("gives every command a role", () => {
-    expect(roleFor(command("!status"))).toBe("anyone");
-    expect(roleFor(command("!item set stone goal 1"))).toBe("admin");
-    expect(roleFor(command("!admin add alex"))).toBe("owner");
+  it("knows which commands change things", () => {
+    expect(changes(command("!status"))).toBe(false);
+    expect(changes(command("!config"))).toBe(false);
+    expect(changes(command("!item set stone goal 1"))).toBe(true);
+    expect(changes(command("!config range 32"))).toBe(true);
   });
 
   it("has help for every topic", () => {

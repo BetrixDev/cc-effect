@@ -1,0 +1,30 @@
+---
+title: Server config
+description: "Hide players or stats from the Stats Reader, change how often stats are read, and whether allies count for the Claim Link."
+---
+
+The mod's settings are in `config/cceffect.json` on the server. It's created with the defaults on first start, and read when the game starts, so restart the server after changing it.
+
+```json
+{
+  "includeOfflinePlayers": true,
+  "refreshSeconds": 60,
+  "hiddenPlayers": ["Herobrine"],
+  "deniedStatTypes": [],
+  "deniedStats": ["minecraft:custom/minecraft:leave_game"],
+  "chatIncludesAllies": true
+}
+```
+
+| Setting                 | Default | Means                                                                    |
+| ----------------------- | ------- | ------------------------------------------------------------------------ |
+| `includeOfflinePlayers` | `true`  | The Stats Reader lists players who aren't online                         |
+| `refreshSeconds`        | `60`    | How often stats are read, in seconds (at least 5)                        |
+| `hiddenPlayers`         | `[]`    | Names or UUIDs the Stats Reader never lists, nor shows on scoreboards    |
+| `deniedStatTypes`       | `[]`    | Stat types the Stats Reader never shows, such as `"minecraft:killed_by"` |
+| `deniedStats`           | `[]`    | Single stats it never shows, as `"type/id"`                              |
+| `chatIncludesAllies`    | `true`  | The Claim Link trusts the claim team's allies as well as its members     |
+
+Stat types and ids need their namespace here: `"minecraft:custom"`, not `"custom"`.
+
+A hidden player is unknown to every call: asking for them throws `unknown player`. A denied stat reads as `0` and never appears on a leaderboard. A denied stat type throws `stat type not available`.

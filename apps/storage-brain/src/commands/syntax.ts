@@ -23,11 +23,6 @@ export type Command =
   | { readonly _tag: "Status" }
   | { readonly _tag: "Automation"; readonly on: boolean }
   | { readonly _tag: "Show"; readonly kind: Kind | undefined; readonly filter: string }
-  | { readonly _tag: "AdminClaim"; readonly code: string }
-  | { readonly _tag: "AdminPair" }
-  | { readonly _tag: "AdminAdd"; readonly player: string }
-  | { readonly _tag: "AdminRemove"; readonly player: string }
-  | { readonly _tag: "AdminList" }
   | { readonly _tag: "ConfigShow" }
   | { readonly _tag: "ConfigSet"; readonly key: ConfigKey; readonly value: string }
   | { readonly _tag: "Update" };
@@ -35,35 +30,17 @@ export type Command =
 /** A setting `!config` can change. */
 export type ConfigKey = "dump" | "interval" | "range";
 
-/** Who may run a command. */
-export type Role = "anyone" | "admin" | "owner";
+const looks: ReadonlySet<Command["_tag"]> = new Set([
+  "Help",
+  "Info",
+  "Find",
+  "Rules",
+  "Status",
+  "ConfigShow",
+]);
 
-const roles: Readonly<Record<Command["_tag"], Role>> = {
-  Help: "anyone",
-  Info: "anyone",
-  Find: "anyone",
-  Rules: "anyone",
-  Status: "anyone",
-  AdminClaim: "anyone",
-  AdminList: "anyone",
-  Set: "admin",
-  Unset: "admin",
-  Pause: "admin",
-  Craft: "admin",
-  Cancel: "admin",
-  Dump: "admin",
-  Automation: "admin",
-  Show: "admin",
-  AdminPair: "owner",
-  AdminAdd: "owner",
-  AdminRemove: "owner",
-  ConfigShow: "owner",
-  ConfigSet: "owner",
-  Update: "owner",
-};
-
-/** The role a command needs. */
-export const roleFor = (command: Command): Role => roles[command._tag];
+/** Whether a command changes something (rather than only looking), so `range` applies to it. */
+export const changes = (command: Command): boolean => !looks.has(command._tag);
 
 /** What parsing a chat message gave: a command, an error to show its sender, or not a command. */
 export type Parsed =

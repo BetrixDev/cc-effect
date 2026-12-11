@@ -1,0 +1,60 @@
+plugins {
+    id "net.neoforged.moddev" version "2.0.150"
+}
+
+neoForge {
+    neoFormVersion = rootProject.neoform_version
+}
+
+dependencies {
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-common-api:${cct_version}"
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-core-api:${cct_version}"
+    compileOnly("dev.ftb.mods:ftb-chunks-neoforge:${ftb_chunks_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${ftb_teams_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${ftb_library_version}") { transitive = false }
+    compileOnly "org.jetbrains:annotations:26.0.2"
+}
+
+def apiFile = rootProject.file("api.json")
+
+def renderApi = {
+    def sources = fileTree("src/main/java") { include "**/*Peripheral.java" }.files.sort { it.name }
+    def peripherals = sources.collect { file ->
+        def text = file.getText("UTF-8")
+        def type = (text =~ /String TYPE = "([^"]+)"/)
+        def methods = (text =~ /@LuaFunction[^\n]*\n\s*public [^(]*?(\w+)\(/).collect { it[1] }
+        def events = (text =~ /String EVENT_\w+ = "([^"]+)"/).collect { it[1] }
+        type.find() ? [type: type.group(1), methods: methods.sort(), events: events.sort()] : null
+    }.findAll { it != null }.sort { it.type }
+    groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([peripherals: peripherals])) + "\n"
+}
+
+tasks.register("exportApi") {
+    group = "cceffect"
+    description = "Writes mod/api.json: each peripheral's type, Lua methods and events."
+    doLast { apiFile.setText(renderApi(), "UTF-8") }
+}
+
+tasks.register("checkApi") {
+    group = "verification"
+    description = "Fails if mod/api.json is out of date (run exportApi)."
+    doLast {
+        if (!apiFile.exists() || apiFile.getText("UTF-8").replace("\r\n", "\n") != renderApi()) {
+            throw new GradleException("mod/api.json is out of date: run ./gradlew exportApi")
+        }
+    }
+}
+
+tasks.named("check") { dependsOn("checkApi") }
+
+dependencies {
+    testImplementation platform("org.junit:junit-bom:5.13.4")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    testRuntimeOnly "com.google.code.gson:gson:2.11.0"
+    testRuntimeOnly "org.slf4j:slf4j-api:2.0.9"
+}
+
+tasks.named("test", Test) {
+    useJUnitPlatform()
+}

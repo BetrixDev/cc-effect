@@ -124,26 +124,6 @@ const parseResource = (kind: Kind, verb: string | undefined, args: ReadonlyArray
   }
 };
 
-const parseAdmin = (args: ReadonlyArray<string>): Result => {
-  const [verb, player] = args;
-
-  switch (verb) {
-    case "claim":
-      return player === undefined ? usage("admin") : ok({ _tag: "AdminClaim", code: player });
-    case "pair":
-      return ok({ _tag: "AdminPair" });
-    case "add":
-      return player === undefined ? usage("admin") : ok({ _tag: "AdminAdd", player });
-    case "remove":
-      return player === undefined ? usage("admin") : ok({ _tag: "AdminRemove", player });
-    case "list":
-    case undefined:
-      return ok({ _tag: "AdminList" });
-    default:
-      return usage("admin");
-  }
-};
-
 const configKeys: ReadonlyArray<ConfigKey> = ["dump", "interval", "range"];
 
 const parseConfig = (args: ReadonlyArray<string>): Result => {
@@ -211,7 +191,10 @@ const parseWords = (words: ReadonlyArray<string>): Result => {
     case "show":
       return parseShow(args);
     case "admin":
-      return parseAdmin(args);
+      return {
+        _tag: "Error",
+        message: "There are no admins: everyone the Claim Link's claim trusts can use me.",
+      };
     case "config":
       return parseConfig(args);
     case "update":

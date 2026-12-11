@@ -1,0 +1,74 @@
+---
+title: From TypeScript
+description: "Typed Effect handles for the Stats Reader and Claim Link, from @cc-effect/peripherals."
+---
+
+`@cc-effect/peripherals` gives the [Stats Reader](/docs/cc-effect-peripherals/stats-reader) and [Claim Link](/docs/cc-effect-peripherals/claim-link) typed handles for cc-effect programs: calls are `Effect`s, events are `Stream`s, and an unknown player, stat or objective is a typed error instead of a Lua error string.
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { ClaimLink, formatValue, PlayerStats, Stat } from "@cc-effect/peripherals";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+
+const program = Effect.gen(function* () {
+  const stats = yield* Peripheral.find(PlayerStats);
+  const link = yield* Peripheral.find(ClaimLink);
+
+  const top = yield* stats.leaderboard(Stat.playTime, { limit: 3 });
+
+  for (const entry of top.entries) {
+    print(`${entry.rank}. ${entry.name} ${formatValue(Stat.playTime, entry.value)}`);
+  }
+
+  const claim = yield* link.claim;
+
+  print(
+    Option.match(claim, {
+      onNone: () => "Not in a claim",
+      onSome: ({ team }) => `In ${team.name}'s claim`,
+    }),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+## Installing
+
+With [the mod](/docs/cc-effect-peripherals#installing) on the server, add the package to your project:
+
+```sh
+bun add @cc-effect/peripherals
+```
+
+It depends on `@cc-effect/cc` and `effect`, which a cc-effect project already has.
+
+## The peripherals
+
+| Kind          | Block        | Page                                          |
+| ------------- | ------------ | --------------------------------------------- |
+| `PlayerStats` | Stats Reader | [Stats Reader](/docs/cc-effect-peripherals/typescript/stats-reader) |
+| `ClaimLink`   | Claim Link   | [Claim Link](/docs/cc-effect-peripherals/typescript/claim-link) |
+
+Both are found and wrapped like any peripheral: see [Peripherals](/docs/cc/peripherals).
+
+## Errors
+
+Every call can fail with `PeripheralFailure` when the block is removed or the call fails. Calls that take a name fail with an error named for what wasn't found:
+
+| Error              | When                                                                  |
+| ------------------ | --------------------------------------------------------------------- |
+| `UnknownPlayer`    | No online player, and no player with stats on this server, by that name or UUID |
+| `UnknownStatType`  | No stat type by that id, or the server's config hides it              |
+| `UnknownObjective` | No scoreboard objective by that name                                  |
+
+```ts
+yield* stats.stat("Steve", Stat.deaths).pipe(
+  Effect.catchTag("UnknownPlayer", () => Effect.succeed(0)),
+);
+```
+
+## Events
+
+Each block's events carry its own name, so `stats.updates` and `link.chat` only hear the block they came from. With two Claim Links attached, a message from a trusted player arrives once on each.

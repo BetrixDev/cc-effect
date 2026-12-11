@@ -1,7 +1,6 @@
-import type { ChatMessage } from "@cc-effect/advanced-peripherals";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { roleFor } from "../commands/syntax.ts";
+import { changes } from "../commands/syntax.ts";
 import type { Command, Field } from "../commands/syntax.ts";
 import { formatAmount } from "../domain/amount.ts";
 import { resolve } from "../domain/ids.ts";
@@ -9,8 +8,8 @@ import { keyOf } from "../domain/kinds.ts";
 import type { Kind } from "../domain/kinds.ts";
 import { conflict } from "../domain/rules.ts";
 import type { Rule } from "../domain/rules.ts";
-import { adminCommand, permit } from "./admins.ts";
-import type { Reply } from "./admins.ts";
+import { permit } from "./access.ts";
+import type { Reply, Sender } from "./access.ts";
 import { dumpTarget, reasonOf } from "./automation.ts";
 import { configCommand } from "./config.ts";
 import type { Network } from "./network.ts";
@@ -65,7 +64,7 @@ const forget = (ref: Ref, key: string) =>
     return { ...current, failures, blocked };
   });
 
-const setRule = (ref: Ref, sender: ChatMessage, command: Extract<Command, { readonly _tag: "Set" }>) =>
+const setRule = (ref: Ref, sender: Sender, command: Extract<Command, { readonly _tag: "Set" }>) =>
   Effect.gen(function* () {
     const state = yield* SubscriptionRef.get(ref);
     const id = unresolved(command.kind, command.token, state);
@@ -125,7 +124,7 @@ const setRule = (ref: Ref, sender: ChatMessage, command: Extract<Command, { read
     ];
   });
 
-const unsetRule = (ref: Ref, sender: ChatMessage, kind: Kind, token: string, field: Field | undefined) =>
+const unsetRule = (ref: Ref, sender: Sender, kind: Kind, token: string, field: Field | undefined) =>
   Effect.gen(function* () {
     const state = yield* SubscriptionRef.get(ref);
     const id = unresolved(kind, token, state);
@@ -201,7 +200,7 @@ const info = (state: State, kind: Kind, token: string): ReadonlyArray<Reply> => 
   ];
 };
 
-const craft = (ref: Ref, network: Network, sender: ChatMessage, kind: Kind, token: string, amount: number) =>
+const craft = (ref: Ref, network: Network, sender: Sender, kind: Kind, token: string, amount: number) =>
   Effect.gen(function* () {
     const state = yield* SubscriptionRef.get(ref);
     const id = unresolved(kind, token, state);
@@ -258,7 +257,7 @@ const cancel = (ref: Ref, network: Network, kind: Kind, token: string) =>
 const dump = (
   ref: Ref,
   network: Network,
-  sender: ChatMessage,
+  sender: Sender,
   kind: Kind,
   token: string,
   amount: number | "all",
@@ -295,7 +294,7 @@ const dump = (
     ];
   });
 
-const automation = (ref: Ref, sender: ChatMessage, on: boolean) =>
+const automation = (ref: Ref, sender: Sender, on: boolean) =>
   Effect.gen(function* () {
     const state = yield* SubscriptionRef.get(ref);
     const config = { ...state.config, paused: !on };
@@ -324,13 +323,13 @@ const show = (ref: Ref, kind: Kind | undefined, filter: string) =>
 export const runCommand = (
   ref: Ref,
   network: Network,
-  sender: ChatMessage,
+  sender: Sender,
   command: Command,
   update: Effect.Effect<ReadonlyArray<Reply>>,
 ): Effect.Effect<ReadonlyArray<Reply>> =>
   Effect.gen(function* () {
     const state = yield* SubscriptionRef.get(ref);
-    const refused = yield* permit(state, sender, roleFor(command));
+    const refused = yield* permit(state, sender, changes(command));
 
     if (refused !== undefined) {
       return [refused];
@@ -368,7 +367,5 @@ export const runCommand = (
         return yield* configCommand(ref, command);
       case "Update":
         return yield* update;
-      default:
-        return yield* adminCommand(ref, sender, command);
     }
   });

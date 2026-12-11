@@ -1,0 +1,91 @@
+---
+title: Claim Link
+description: "Know which FTB Chunks claim a computer stands in, who its team trusts, and hear chat from only those players."
+---
+
+A Claim Link knows which FTB Chunks claim it stands in, which players that claim's FTB Teams team trusts, and hears chat from only those players. Place it in the claim, next to the computer.
+
+```ts
+import { CcRuntime, Peripheral } from "@cc-effect/cc";
+import { ClaimLink } from "@cc-effect/peripherals";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const program = Effect.gen(function* () {
+  const link = yield* Peripheral.find(ClaimLink);
+
+  yield* link.chat.pipe(
+    Stream.filter(({ message }) => message === "!lights"),
+    Stream.runForEach(({ username }) =>
+      Effect.sync(() => {
+        redstone.setOutput("back", !redstone.getOutput("back"));
+        print(`${username} toggled the lights`);
+      }),
+    ),
+  );
+});
+
+CcRuntime.runMain(program);
+```
+
+It needs FTB Chunks and FTB Teams on the server. Without them, `link.provider` is `"none"`, the chunk always reads as unclaimed and no chat arrives.
+
+## The claim
+
+`link.claim` is the claim of the chunk the Claim Link is in, or `None` if nobody claimed it:
+
+```ts
+const claim = yield* link.claim; // Option<Claim>
+
+// Claim: { team: { id, name, color, party }, forceLoaded }
+```
+
+`color` is the team's colour as `0xRRGGBB`. `party` is `true` for a party team and `false` for one player's own team or a server team. The claim is looked up on every call, never remembered, so a claim made or lost after the block was placed counts at once.
+
+## Members
+
+`link.members` lists the team's members and allies, empty when the chunk isn't claimed:
+
+```ts
+const members = yield* link.members; // ReadonlyArray<{ name, uuid, rank, online }>
+```
+
+`rank` is `owner`, `officer`, `member` or `ally`.
+
+## Trust
+
+A player the claim trusts is a member of its team, or an ally if the server counts allies (`chatIncludesAllies` in the [server config](/docs/cc-effect-peripherals/server-config), on by default):
+
+```ts
+const trusted = yield* link.isTrusted("Alex"); // boolean
+```
+
+It takes a name or a UUID. A name must belong to a player who is online or has played on the server before; any other name fails with `UnknownPlayer`.
+
+## Chat
+
+`link.chat` is a `Stream` of what trusted players say. Everyone else, and every message when the chunk isn't claimed, is left out.
+
+```ts
+interface ClaimChatMessage {
+  readonly username: string;
+  readonly uuid: string;
+  readonly message: string;
+}
+```
+
+Messages a mod cancels before they reach chat don't arrive. With two Claim Links attached, each message arrives once on each.
+
+## Claim changes
+
+`link.changes` emits when the chunk is claimed, unclaimed or changes hands, checked once a second while a computer is attached:
+
+```ts
+yield* link.changes.pipe(
+  Stream.runForEach(({ claimed }) => Effect.sync(() => print(claimed ? "Claimed" : "Unclaimed"))),
+);
+```
+
+## Limits
+
+Only the Claim Link's own chunk counts: the computer next to it can stand in another chunk or claim. FTB Chunks is the only claims mod it reads for now.

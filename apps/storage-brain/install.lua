@@ -65,7 +65,7 @@ local function hasAny(...)
 end
 
 local function remove()
-  if not ask("Delete Storage Brain, its rules, settings and admins?") then return end
+  if not ask("Delete Storage Brain, its rules and settings?") then return end
   fs.delete(DIR)
   if ours(STARTUP) then fs.delete(STARTUP) end
   say(colours.green, "Storage Brain removed.")

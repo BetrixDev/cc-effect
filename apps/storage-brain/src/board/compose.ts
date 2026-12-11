@@ -80,42 +80,10 @@ const header = (report: Report, width: number): Line => {
   );
 };
 
-const clock = (ms: number) => {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-};
-
-const banners = (report: Report, width: number): ReadonlyArray<Line> => {
-  const lines: Array<Line> = [];
-
-  if (report.problem !== undefined) {
-    lines.push(pad([seg(fit(` ! ${report.problem}`, width), { bg: "red", fg: "white" })], width, "red"));
-  }
-
-  if (report.pairing !== undefined) {
-    const { code, role, expiresAt } = report.pairing;
-    const who = role === "owner" ? "become the owner" : "become an admin";
-    const wide = width >= 70;
-
-    lines.push(
-      pad(
-        [
-          seg(wide ? ` To ${who}, say in chat: ` : role === "owner" ? " Owner: " : " Admin: ", {
-            bg: "yellow",
-            fg: "black",
-          }),
-          seg(` !admin claim ${code} `, { bg: "black", fg: "yellow" }),
-          seg(` ${clock(expiresAt - report.now)}`, { bg: "yellow", fg: "black" }),
-        ],
-        width,
-        "yellow",
-      ),
-    );
-  }
-
-  return lines;
-};
+const banners = (report: Report, width: number): ReadonlyArray<Line> =>
+  report.problem === undefined
+    ? []
+    : [pad([seg(fit(` ! ${report.problem}`, width), { bg: "red", fg: "white" })], width, "red")];
 
 const footer = (report: Report, width: number, count: number): ReadonlyArray<Line> =>
   report.log
@@ -146,8 +114,8 @@ const sections: ReadonlyArray<readonly [Section, string]> = [
 ];
 
 /**
- * The whole board for a `width` x `height` screen: a header, any banners (a problem, a pairing
- * code), the panels, and the latest log lines. From `wideFrom` columns the storage, crafting and
+ * The whole board for a `width` x `height` screen: a header, a banner for any problem,
+ * the panels, and the latest log lines. From `wideFrom` columns the storage, crafting and
  * rules panels sit side by side; below it, tabs pick one.
  */
 export const compose = (report: Report, view: View, width: number, height: number): ReadonlyArray<Line> => {

@@ -1,0 +1,24 @@
+---
+title: Troubleshooting
+description: When the Leaderboard shows nothing, or not what you expect.
+---
+
+**"No Stats Reader attached".** Place a Stats Reader against the computer, or on a wired modem that's switched on. It's picked up within 5 seconds.
+
+**`leaderboard` isn't a program.** Reboot the computer once after installing, or run `/leaderboard/leaderboard.lua` instead.
+
+**A board says "Nobody yet."** No player has a value for that stat. Check the id with `leaderboard list`: `diamond_ore` and `deepslate_diamond_ore` are different stats.
+
+**A board says "No scoreboard objective".** The objective was removed or misspelled. Remove the board and add it again.
+
+**A player is missing.** The server can hide players or stats in its `config/cceffect.json`. Ask the server owner.
+
+**Team only shows nobody.** The Claim Link must stand inside your team's claim, and FTB Chunks and FTB Teams must be on the server.
+
+**Stop it.** Hold Ctrl+T on the computer (in the Leaderboard's tab, on an Advanced Computer).
+
+**Uninstall.**
+
+```
+wget run https://cc-effect.com/programs/leaderboard/install.lua remove
+```
