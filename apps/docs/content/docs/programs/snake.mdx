@@ -1,0 +1,42 @@
+---
+title: Snake
+description: A touch-screen Snake arcade for an Advanced Monitor, with a top-5 leaderboard.
+---
+
+Tap **PLAY** on the monitor, steer with the arrow pad, and eat the red food. A top-5 score asks for your initials and stays on the leaderboard.
+
+## Setup
+
+Place an **Advanced Monitor** against an **Advanced Computer**. Make it at least 5 blocks wide and 3 tall.
+
+Then run this on the computer:
+
+```
+wget run https://cc-effect.com/programs/snake/install.lua
+```
+
+It starts right away, and again whenever the computer reboots.
+
+## Updating
+
+```
+wget run https://cc-effect.com/programs/snake/install.lua update
+```
+
+Your scores are kept.
+
+## Troubleshooting
+
+**Touches do nothing.** The monitor must be an Advanced Monitor (gold). A plain one can't be touched.
+
+**"The monitor is small".** Add blocks until it's 5 wide and 3 tall, then reboot the computer.
+
+**"The HTTP API is off".** The server owner has to enable HTTP in CC: Tweaked's config.
+
+**Stop it.** Hold Ctrl+T on the computer.
+
+**Uninstall.**
+
+```
+wget run https://cc-effect.com/programs/snake/install.lua remove
+```
