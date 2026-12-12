@@ -3,5 +3,5 @@
   "description": "Ready-made for your world",
   "icon": "Package",
   "root": true,
-  "pages": ["index", "storage-brain"]
+  "pages": ["index", "storage-brain", "snake"]
 }

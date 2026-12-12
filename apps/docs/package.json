@@ -23,6 +23,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cc-effect/snake": "workspace:*",
     "@cc-effect/storage-brain": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.14",
