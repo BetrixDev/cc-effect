@@ -10,11 +10,14 @@ const touch = (at: number, x: number, y: number) => ({ at, event: ["monitor_touc
 describe.skipIf(!(await hasJdk()))("@cc-effect/ui on a headless CC: Tweaked computer", () => {
   let panelCode = "";
   let clockCode = "";
+  let fillCode = "";
 
   beforeAll(() => {
     panelCode = build({ entry: fixture("panel") }).code;
 
     clockCode = build({ entry: fixture("clock") }).code;
+
+    fillCode = build({ entry: fixture("fill") }).code;
   });
 
   it("lays out a component on a monitor and runs touches through update", async () => {
@@ -48,5 +51,13 @@ describe.skipIf(!(await hasJdk()))("@cc-effect/ui on a headless CC: Tweaked comp
 
     expect(run.ending).toBe("done");
     expect(run.screen[0]).toBe("Ticks: 3");
+  });
+
+  it("gives a `fill` child the space left beside a child sized to its content", async () => {
+    const run = await runOnCraftOS(fillCode, { tickMs: 5, seconds: 3, until: "laid out" });
+
+    expect(run.ending).toBe("done");
+    expect(run.screen).toContain("board 1 1 12 3");
+    expect(run.screen).toContain("panel 13 1 40 3");
   });
 });

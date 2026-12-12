@@ -238,7 +238,7 @@ const place = (node: UiNode, rect: Rect) => {
   const cross = row ? inner.height : inner.width;
   const kids = node.children;
   const natural = kids.map((child) => measure(child, inner.width));
-  const specs = kids.map((child) => sizeProp(child, row ? "width" : "height"));
+  const specs = kids.map((child) => sizeProp(child, row ? "width" : "height") ?? "fit");
 
   const base = kids.map((_, index) => {
     const spec = specs[index];
