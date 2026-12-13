@@ -1,30 +1,5 @@
+import type { Cell, Dir, Game } from "./Game.ts";
 import { pick } from "./random.ts";
-
-/** A way the snake can head. */
-export type Dir = "up" | "down" | "left" | "right";
-
-/** A board cell, counted from 0 at the top left. */
-export interface Cell {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * One game: the snake's `body` (head first), where it heads, up to two turns pressed since the last
- * step, the food, and the seed that places the next food.
- */
-export interface Game {
-  readonly width: number;
-  readonly height: number;
-  readonly body: ReadonlyArray<Cell>;
-  readonly dir: Dir;
-  readonly queued: ReadonlyArray<Dir>;
-  readonly food: Cell;
-  readonly score: number;
-  readonly steps: number;
-  readonly alive: boolean;
-  readonly seed: number;
-}
 
 const moves: Readonly<Record<Dir, Cell>> = {
   up: { x: 0, y: -1 },

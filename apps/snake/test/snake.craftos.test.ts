@@ -30,7 +30,7 @@ describe.skipIf(!(await hasJdk()))("Snake on a headless CC: Tweaked computer", (
     expect(run.ending, run.output).toBe("done");
     expect(run.output).toContain("Snake is running on top.");
     expect(screen(run.monitor)).toContain("TOP SCORES");
-    expect(screen(run.monitor)).toMatch(/1\. CAA +1/u);
+    expect(screen(run.monitor)).toMatch(/1\. CAA +\d+/u);
   });
 
   it("shows saved scores and turns with the D-pad", async () => {

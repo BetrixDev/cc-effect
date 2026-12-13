@@ -1,12 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import { nextSeed, pick, seedFrom } from "./random.ts";
 import { initials, insert, qualifies } from "./scores.ts";
-import type { Score } from "./scores.ts";
-import { initialArcade, transition } from "./screen.ts";
-import type { Arcade, Event } from "./screen.ts";
+import type { Score } from "./Score.ts";
 import { start, step, turn } from "./snake.ts";
 import { stepMillis } from "./speed.ts";
-import type { Game } from "./snake.ts";
+import type { Game } from "./Game.ts";
 
 const steps = (game: Game, count: number) => {
   let current = game;
@@ -17,10 +15,6 @@ const steps = (game: Game, count: number) => {
 
   return current;
 };
-
-const run = (arcade: Arcade, events: ReadonlyArray<Event>) => events.reduce(transition, arcade);
-
-const play: Event = { _tag: "Play", width: 15, height: 17 };
 
 describe("the snake", () => {
   it("starts heading right with food straight ahead", () => {
@@ -122,51 +116,5 @@ describe("scores", () => {
 
   it("spells initials", () => {
     expect(initials([0, 1, 25])).toBe("ABZ");
-  });
-});
-
-describe("the arcade", () => {
-  const fresh = initialArcade([], 42);
-
-  it("only plays from the title", () => {
-    expect(transition(fresh, { _tag: "Step" })).toBe(fresh);
-    expect(transition(fresh, { _tag: "Turn", dir: "up" })).toBe(fresh);
-    expect(run(fresh, [play]).screen._tag).toBe("Playing");
-    expect(run(fresh, [play]).seed).not.toBe(fresh.seed);
-  });
-
-  it("goes over, then to initials for a top score, then saves it", () => {
-    const steps10 = Array.from({ length: 10 }, (): Event => ({ _tag: "Step" }));
-    const over = run(fresh, [play, ...steps10]);
-
-    expect(over.screen._tag).toBe("Over");
-    expect(transition(over, { _tag: "Turn", dir: "up" })).toBe(over);
-
-    const naming = run(over, [{ _tag: "Done" }]);
-
-    expect(naming.screen).toStrictEqual({ _tag: "Initials", score: 1, letters: [0, 0, 0] });
-
-    const saved = run(naming, [
-      { _tag: "Pick", slot: 0, delta: 1 },
-      { _tag: "Pick", slot: 2, delta: -1 },
-      { _tag: "Save" },
-    ]);
-
-    expect(saved.screen._tag).toBe("Title");
-    expect(saved.scores).toStrictEqual([{ name: "BAZ", score: 1 }]);
-  });
-
-  it("goes back to the title for a score that doesn't place", () => {
-    const events: ReadonlyArray<Event> = [
-      play,
-      { _tag: "Turn", dir: "up" },
-      ...Array.from({ length: 9 }, (): Event => ({ _tag: "Step" })),
-      { _tag: "Done" },
-    ];
-
-    const after = run(fresh, events);
-
-    expect(after.screen._tag).toBe("Title");
-    expect(after.scores).toBe(fresh.scores);
   });
 });

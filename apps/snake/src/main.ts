@@ -3,10 +3,10 @@ import type { TextScale } from "@cc-effect/cc";
 import { UiRuntime } from "@cc-effect/ui";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Stream from "effect/Stream";
-import { seedFrom } from "./game/random.ts";
+import { Display } from "./arcade/Display.ts";
+import { Snake } from "./arcade/Snake.ts";
+import { seedFrom } from "./domain/random.ts";
 import { loadScores } from "./system/store.ts";
-import { arcade } from "./ui/Arcade.ts";
 
 const scales: ReadonlyArray<TextScale> = [2, 1.5, 1, 0.5];
 
@@ -50,7 +50,7 @@ const program = Effect.gen(function* () {
 
     const [width, height] = term.getSize();
 
-    return yield* UiRuntime.run(arcade(Stream.empty), { scores, seed, width, height });
+    return yield* UiRuntime.run(Snake, { scores, seed, width, height }).pipe(Effect.provide(Display.fixed));
   }
 
   const { name, scale, size } = yield* onMonitor(found.value);
@@ -58,10 +58,10 @@ const program = Effect.gen(function* () {
   print(`Snake is running on ${name}. Hold Ctrl+T to stop it.`);
 
   return yield* UiRuntime.run(
-    arcade(found.value.resizes),
+    Snake,
     { scores, seed, width: size.width, height: size.height },
     { monitor: name, textScale: scale },
-  );
+  ).pipe(Effect.provide(Display.layer(found.value.resizes)));
 });
 
 CcRuntime.runMain(program);

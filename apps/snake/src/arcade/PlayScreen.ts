@@ -1,8 +1,10 @@
 import type { Term } from "@cc-effect/cc";
-import type { Score } from "../game/scores.ts";
-import type { Dir, Game } from "../game/snake.ts";
-import { Msg } from "./messages.ts";
-import type { H } from "./messages.ts";
+import type { Ui } from "@cc-effect/ui";
+import type { Score } from "../domain/Score.ts";
+import type { Dir, Game } from "../domain/Game.ts";
+import { SnakeMessage } from "./SnakeMessage.ts";
+
+type H = Ui.H<SnakeMessage>;
 
 type Colour = Term.ColourName;
 
@@ -40,7 +42,7 @@ const snakeCells = (game: Game) => {
   return cells;
 };
 
-const board = (h: H, game: Game) => {
+const Board = (h: H, game: Game) => {
   const cells = snakeCells(game);
   const rows = [];
 
@@ -66,29 +68,29 @@ const glyphs: Readonly<Record<Dir, string>> = {
   right: "\u0010",
 };
 
-const pad = (h: H, dir: Dir) =>
+const Pad = (h: H, dir: Dir) =>
   h.box
     .style({ width: 5, height: 3, bg: "lightGrey", fg: "black", align: "center", justify: "center" })
     .children(h.text(glyphs[dir]))
-    .on("press", Msg.Turn({ dir }));
+    .on("press", SnakeMessage.PressedDPad({ dir }));
 
-const gap = (h: H) => h.box.style({ width: 5, height: 3 });
+const Gap = (h: H) => h.box.style({ width: 5, height: 3 });
 
-const dpad = (h: H) =>
+const DPad = (h: H) =>
   h.box.children(
-    h.box.style({ direction: "row", gap: 1 }).children(gap(h), pad(h, "up"), gap(h)),
-    h.box.style({ direction: "row", gap: 1 }).children(pad(h, "left"), gap(h), pad(h, "right")),
-    h.box.style({ direction: "row", gap: 1 }).children(gap(h), pad(h, "down"), gap(h)),
+    h.box.style({ direction: "row", gap: 1 }).children(Gap(h), Pad(h, "up"), Gap(h)),
+    h.box.style({ direction: "row", gap: 1 }).children(Pad(h, "left"), Gap(h), Pad(h, "right")),
+    h.box.style({ direction: "row", gap: 1 }).children(Gap(h), Pad(h, "down"), Gap(h)),
   );
 
 /** A game in play (or just lost): the board, and a panel with the score, best score and D-pad. */
-export const playView = (h: H, game: Game, scores: ReadonlyArray<Score>) => {
+export const PlayScreen = (h: H, game: Game, scores: ReadonlyArray<Score>) => {
   const best = Math.max(game.score, scores[0]?.score ?? 0);
 
   return h.box
     .style({ direction: "row" })
     .children(
-      board(h, game),
+      Board(h, game),
       h.box
         .style({ padding: [1, 1], gap: 1, width: "fill" })
         .children(
@@ -99,7 +101,7 @@ export const playView = (h: H, game: Game, scores: ReadonlyArray<Score>) => {
           game.alive
             ? h.text.style({ height: 1 }).children("")
             : h.text.style({ fg: "white", bg: "red", textAlign: "center" }).children("GAME OVER"),
-          dpad(h),
+          DPad(h),
         ),
     );
 };

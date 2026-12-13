@@ -1,8 +1,8 @@
 import { Files, Lua } from "@cc-effect/cc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { insert } from "../game/scores.ts";
-import type { Score } from "../game/scores.ts";
+import { insert } from "../domain/scores.ts";
+import type { Score } from "../domain/Score.ts";
 
 const path = "/snake/scores";
 
