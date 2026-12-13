@@ -1,0 +1,4 @@
+{
+  "extends": "@cc-effect/tsconfig/node.json",
+  "include": [".", "../vitest.config.ts"]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@cc-effect/snake",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Snake: a touch-screen arcade game for a CC: Tweaked advanced monitor, with a Play button, a D-pad and a top-5 leaderboard.",
+  "type": "module",
+  "scripts": {
+    "build": "cc-effect build",
+    "dev": "cc-effect dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json"
+  },
+  "dependencies": {
+    "@cc-effect/cc": "workspace:*",
+    "@cc-effect/ui": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cc-effect/cli": "workspace:*",
+    "@cc-effect/toolchain": "workspace:*",
+    "@cc-effect/tsconfig": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@jackmacwindows/cc-types": "catalog:",
+    "@jackmacwindows/craftos-types": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript-to-lua/language-extensions": "catalog:",
+    "lua-types": "catalog:",
+    "typescript": "6.0.2",
+    "vitest": "catalog:"
+  }
+}

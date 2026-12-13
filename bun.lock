@@ -56,6 +56,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@cc-effect/snake": "workspace:*",
         "@cc-effect/storage-brain": "workspace:*",
         "@tailwindcss/postcss": "^4.3.5",
         "@types/mdx": "^2.0.14",
@@ -84,6 +85,28 @@
         "@effect/platform-node": "catalog:",
         "@types/bun": "catalog:",
         "alchemy": "catalog:",
+      },
+    },
+    "apps/snake": {
+      "name": "@cc-effect/snake",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cc-effect/cc": "workspace:*",
+        "@cc-effect/ui": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@cc-effect/cli": "workspace:*",
+        "@cc-effect/toolchain": "workspace:*",
+        "@cc-effect/tsconfig": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@jackmacwindows/cc-types": "catalog:",
+        "@jackmacwindows/craftos-types": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript-to-lua/language-extensions": "catalog:",
+        "lua-types": "catalog:",
+        "typescript": "6.0.2",
+        "vitest": "catalog:",
       },
     },
     "apps/storage-brain": {
@@ -523,6 +546,8 @@
     "@cc-effect/relay": ["@cc-effect/relay@workspace:apps/relay"],
 
     "@cc-effect/relay-core": ["@cc-effect/relay-core@workspace:packages/relay-core"],
+
+    "@cc-effect/snake": ["@cc-effect/snake@workspace:apps/snake"],
 
     "@cc-effect/storage-brain": ["@cc-effect/storage-brain@workspace:apps/storage-brain"],
 
@@ -1687,6 +1712,8 @@
     "@cc-effect/example-storage/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/example-turtle/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
+
+    "@cc-effect/snake/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
     "@cc-effect/storage-brain/typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
